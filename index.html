@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#05070a">
+<title>EZ Space — SL-84 Hyper Speed Flight Control</title>
+<link rel="icon" href="data:image/png;base64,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">
+<style>
+:root{--bg:#04060a;--panel:#0b1118;--panel2:#101924;--line:#1c2836;--line2:#2a3a4e;--txt:#d6e8f5;--dim:#7890a6;
+--cy:#3fd0ff;--am:#ffb020;--gr:#3dff8a;--rd:#ff3b3b;--pu:#b77bff;--mono:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Consolas,monospace}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:var(--mono);overscroll-behavior:none}
+body{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;
+background:radial-gradient(1200px 600px at 50% -10%,#0d1b2b 0,#04060a 60%)}
+button{font-family:inherit}
+.app{display:grid;grid-template-rows:auto 1fr;height:100vh;height:100dvh}
+header{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);background:linear-gradient(#0c141d,#06090d);flex-wrap:wrap}
+.brand{font-weight:800;letter-spacing:.2em;font-size:17px;color:#fff;display:flex;align-items:center;gap:8px}
+.brand small{color:var(--dim);font-weight:500;font-size:10px;letter-spacing:.25em}
+.logo{height:46px;width:auto;border-radius:8px;border:2px solid #3a4cff;box-shadow:0 0 18px #2030ff88;display:block}
+.ovlLogo{width:180px;border-radius:12px;border:2px solid #3a4cff;box-shadow:0 0 24px #2030ff88;margin-bottom:10px}
+.wlogo{position:absolute;right:10px;bottom:30px;height:40px;border-radius:6px;opacity:.85;border:1px solid #ffffff44}
+.clock{font-size:26px;font-weight:700;color:var(--gr);text-shadow:0 0 12px #3dff8a66;font-variant-numeric:tabular-nums;min-width:190px;text-align:center}
+.phase{padding:8px 12px;border-radius:8px;border:1px solid var(--line2);font-size:12px;letter-spacing:.15em;color:var(--cy);background:#071019;min-width:170px;text-align:center}
+.spacer{flex:1}
+.hgroup{display:flex;gap:6px;align-items:center}
+main{display:grid;grid-template-columns:minmax(270px,1fr) minmax(400px,1.6fr) minmax(290px,1fr);gap:10px;padding:10px;min-height:0}
+.col{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:24px;scrollbar-width:thin}
+@media (max-width:1100px){.app{height:auto}main{grid-template-columns:1fr 1fr}.col.center{grid-column:1/-1;order:-1}.col{overflow:visible}}
+@media (max-width:700px){main{grid-template-columns:1fr}.clock{font-size:20px;min-width:0}}
+.panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:10px 12px 12px;position:relative;box-shadow:inset 0 1px 0 #ffffff0a,0 8px 24px #0007}
+.panel::before,.panel::after{content:'';position:absolute;top:8px;width:6px;height:6px;border-radius:50%;background:#26313d;box-shadow:inset 0 1px 1px #000}
+.panel::before{left:8px}.panel::after{right:8px}
+.panel h2{margin:0 0 9px;padding:0 12px;font-size:11px;letter-spacing:.24em;color:var(--dim);font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.panel h2 em{font-style:normal;color:var(--cy);letter-spacing:.1em}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.btn{appearance:none;border:1px solid var(--line2);border-bottom-width:4px;background:linear-gradient(180deg,#1b2733,#111a23);color:var(--txt);
+font:700 13px/1.15 var(--mono);letter-spacing:.08em;border-radius:12px;min-height:58px;padding:8px 10px;text-transform:uppercase;position:relative;overflow:hidden;
+touch-action:manipulation;transition:transform .07s,box-shadow .15s,background .15s,border-color .15s;cursor:pointer}
+.btn:active,.btn.pressed{transform:translateY(2px) scale(.97);border-bottom-width:2px}
+.btn.on{border-color:var(--cy);color:#fff;box-shadow:0 0 0 1px var(--cy) inset,0 0 22px #3fd0ff55;background:linear-gradient(180deg,#14405a,#0b2333)}
+.btn.g.on{border-color:var(--gr);box-shadow:0 0 0 1px var(--gr) inset,0 0 22px #3dff8a55;background:linear-gradient(180deg,#0f4a2c,#0a2a1a)}
+.btn.a.on{border-color:var(--am);box-shadow:0 0 0 1px var(--am) inset,0 0 22px #ffb02055;background:linear-gradient(180deg,#5a3d08,#2e1f05)}
+.btn.locked{opacity:.55;filter:saturate(.5)}
+.btn.nope{animation:nope .35s}
+@keyframes nope{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+.btn.hold::before{content:'';position:absolute;inset:0;width:calc(var(--p,0)*100%);background:var(--hc,#3fd0ff66);pointer-events:none}
+.btn .sub{display:block;font-size:10px;color:var(--dim);margin-top:4px;letter-spacing:.08em;font-weight:500}
+.btn.on .sub{color:#bfe9ff}
+.btn.big{min-height:76px;font-size:16px}
+.btn.red{--hc:#ff6b6b99;background:linear-gradient(180deg,#6a1218,#38080b);border-color:#a02028;color:#ffe0e0}
+.btn.red.on{box-shadow:0 0 26px #ff3b3b88}
+.btn.grn{--hc:#3dff8a77;background:linear-gradient(180deg,#0f5a32,#08311c);border-color:#1fa35a;color:#e0ffe9}
+.btn.pur{--hc:#b77bff77;background:linear-gradient(180deg,#3d2066,#1f1036);border-color:#7d4bc7;color:#f0e4ff}
+.btn.sm{min-height:44px;font-size:11px;padding:6px 10px}
+.btn.flash{animation:flash .4s}
+@keyframes flash{0%{box-shadow:0 0 0 #fff}40%{box-shadow:0 0 30px #fff}100%{box-shadow:0 0 0 #fff}}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:60px;padding:8px 10px;border-radius:12px;border:1px solid var(--line2);border-bottom-width:4px;background:#0c131b;color:var(--txt);font:700 11.5px var(--mono);letter-spacing:.07em;text-align:left;cursor:pointer;transition:transform .07s}
+.sw:active{transform:translateY(2px) scale(.97);border-bottom-width:2px}
+.sw .tog{width:52px;height:30px;border-radius:15px;background:#1a2430;border:1px solid #2b3a4c;position:relative;flex:none;transition:.2s}
+.sw .tog::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:linear-gradient(#b5c2cf,#5d6b78);transition:.2s}
+.sw.on{border-color:#1f7a4a}
+.sw.on .tog{background:#0f3a26;border-color:var(--gr);box-shadow:0 0 14px #3dff8a66}
+.sw.on .tog::after{left:25px;background:linear-gradient(#eafff2,#3dff8a)}
+.temps{display:flex;gap:14px;justify-content:center;align-items:flex-end;margin:4px 0 10px}
+.tcol{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px}
+.tbar{width:44px;height:140px;position:relative;border:1px solid var(--line2);border-radius:10px;background:#071018;overflow:hidden}
+.tbar .fill{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(0deg,#3fd0ff 0,#3dff8a 40%,#ffb020 70%,#ff3b3b 92%);background-size:100% 140px;background-position:bottom;transition:height .15s}
+.tbar .mk{position:absolute;left:0;right:0;border-top:2px dashed var(--gr);opacity:.7}
+.tbar .mk.r{border-color:var(--rd)}
+.tbar.out{border-color:var(--rd);box-shadow:0 0 14px #ff3b3b77}
+.tcol b{font-size:13px;color:#fff;font-variant-numeric:tabular-nums}
+.status{text-align:center;font-size:12px;letter-spacing:.14em;margin-bottom:8px;padding:6px;border-radius:8px;background:#071018;border:1px solid var(--line)}
+.ok{color:var(--gr)}.warn{color:var(--am)}.bad{color:#ff6b6b}.info{color:var(--cy)}
+.check{list-style:none;margin:0 0 10px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:11px}
+.check li{display:flex;justify-content:space-between;padding:4px 6px;border-radius:6px;background:#071018}
+.check li span{font-weight:700}
+.next{font-size:12px;text-align:center;padding:8px;border-radius:10px;margin-bottom:10px;background:#0a1a10;border:1px dashed #1f7a4a;color:var(--gr);letter-spacing:.08em}
+.guard{position:relative;height:76px;perspective:500px;margin-bottom:8px}
+.guard .gsw{position:absolute;inset:0;width:100%}
+.guard .cover{position:absolute;inset:0;border-radius:12px;background:repeating-linear-gradient(45deg,#d42020 0 14px,#1d0909 14px 28px);border:2px solid #ff5a5a;transform-origin:top;transition:transform .4s cubic-bezier(.3,1.4,.5,1);display:grid;place-items:center;font-weight:800;color:#fff;text-shadow:0 2px 3px #000;z-index:2;cursor:pointer;font-size:13px;letter-spacing:.12em}
+.guard.open .cover{transform:rotateX(80deg)}
+.cd{font-size:44px;font-weight:800;color:var(--am);text-shadow:0 0 20px #ffb02088;text-align:center;line-height:1}
+.readouts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.readouts div{background:#071017;border:1px solid var(--line);border-radius:10px;padding:6px 8px;min-width:0}
+.readouts b{display:block;font-size:9.5px;color:var(--dim);letter-spacing:.14em;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.readouts span{font-size:18px;color:var(--cy);font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (max-width:520px){.readouts{grid-template-columns:repeat(3,1fr)}.readouts span{font-size:15px}}
+.window{position:relative;height:340px;border-radius:12px;overflow:hidden;border:2px solid #22303f;box-shadow:inset 0 0 40px #000}
+.window canvas,.cv canvas{width:100%;height:100%;display:block}
+.wtag{position:absolute;left:10px;top:8px;font-size:10px;letter-spacing:.2em;color:#ffffffaa;background:#0008;padding:3px 7px;border-radius:5px}
+.wtag.rt{left:auto;right:10px;color:var(--rd)}
+.wtag.rt::before{content:'● '}
+.cv{position:relative;height:230px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#03070c}
+.annun{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.an{font-size:10px;letter-spacing:.06em;text-align:center;padding:9px 3px;border-radius:7px;background:#0a0f14;border:1px solid #1a222c;color:#3c4855;font-weight:700}
+.an.l1{background:#3a2a05;color:var(--am);border-color:#8a6212;box-shadow:0 0 12px #ffb02044}
+.an.l2{background:#400909;color:#ff7b7b;border-color:#9a1d1d;box-shadow:0 0 14px #ff3b3b66;animation:blink 1s steps(2) infinite}
+.an.ok{background:#0a2a18;color:var(--gr);border-color:#1f7a4a}
+@keyframes blink{50%{opacity:.35}}
+.mc{appearance:none;min-width:96px;min-height:52px;border-radius:10px;border:2px solid #5a4210;background:#1a1205;color:#7a5a20;font:800 11px/1.1 var(--mono);letter-spacing:.1em;cursor:pointer}
+.mc.alarm{background:var(--am);color:#1a0f00;border-color:#ffd27a;animation:blink .6s steps(2) infinite;box-shadow:0 0 22px #ffb020}
+.thrw{display:flex;gap:12px}
+.thr{position:relative;width:104px;height:300px;border-radius:16px;border:1px solid var(--line2);background:repeating-linear-gradient(0deg,#0a1119 0 14px,#0e1822 14px 15px);touch-action:none;flex:none;cursor:ns-resize}
+.thr .fill{position:absolute;left:10px;right:10px;bottom:10px;height:calc(var(--t,0)*(100% - 20px));border-radius:8px;background:linear-gradient(0deg,#0d5f88,#3fd0ff,#b77bff);opacity:.55}
+.thr .hd{position:absolute;left:-8px;right:-8px;height:50px;top:calc((1 - var(--t,0))*(100% - 50px));border-radius:12px;background:linear-gradient(#f2f6fa,#8d9aa7);box-shadow:0 4px 10px #000a,inset 0 -3px 0 #0003;display:grid;place-items:center;color:#0b1117;font-weight:900;font-size:17px}
+.thr .tick{position:absolute;right:-28px;font-size:10px;color:var(--dim);transform:translateY(-50%)}
+.thrbtns{flex:1;display:flex;flex-direction:column;gap:7px}
+.thrbtns .btn{min-height:46px}
+.fuel{margin-top:10px;display:grid;gap:6px}
+.fbar{height:26px;border-radius:8px;background:#071018;border:1px solid var(--line2);position:relative;overflow:hidden;font-size:11px}
+.fbar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#155e3a,#3dff8a);opacity:.65}
+.fbar.o i{background:linear-gradient(90deg,#0d4a6b,#3fd0ff)}
+.fbar span{position:relative;display:flex;justify-content:space-between;padding:5px 8px;font-weight:700}
+.apstat{font-size:12px;text-align:center;padding:8px;border-radius:8px;background:#071018;border:1px solid var(--line);margin:8px 0;color:var(--pu);letter-spacing:.08em;min-height:34px}
+.setp{display:flex;align-items:center;gap:6px;margin-top:6px}
+.setp .btn{min-height:50px;width:58px;flex:none;font-size:22px;padding:0}
+.setp .v{flex:1;text-align:center;font-size:11px;color:var(--dim);letter-spacing:.12em}
+.setp .v b{display:block;font-size:20px;color:#fff;letter-spacing:0}
+.attw{display:flex;gap:12px;align-items:center}
+.joy{width:190px;height:190px;border-radius:50%;background:radial-gradient(circle,#0f1a26 0 58%,#091018 59%);border:2px solid var(--line2);position:relative;touch-action:none;flex:none}
+.joy::before,.joy::after{content:'';position:absolute;background:#ffffff14}
+.joy::before{left:50%;top:10px;bottom:10px;width:2px;margin-left:-1px}
+.joy::after{top:50%;left:10px;right:10px;height:2px;margin-top:-1px}
+.joy .knob{position:absolute;left:50%;top:50%;width:80px;height:80px;margin:-40px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#6b7a89,#1d252e 70%);border:3px solid #3fd0ff88;box-shadow:0 6px 14px #000c;transform:translate(var(--jx,0),var(--jy,0));z-index:1}
+.joy .jl{position:absolute;font-size:9px;color:var(--dim);letter-spacing:.1em}
+.sas{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sas .btn{min-height:50px;font-size:11px}
+.log{list-style:none;margin:0;padding:0;height:210px;overflow-y:auto;font-size:11px;line-height:1.45}
+.log li{padding:3px 2px;border-bottom:1px solid #ffffff08}
+.log li i{color:#4f6478;font-style:normal;margin-right:6px}
+.toast{position:fixed;left:50%;top:84px;transform:translateX(-50%) translateY(-20px);background:#0d1a26ee;border:2px solid var(--cy);color:#fff;padding:14px 22px;border-radius:14px;font-size:16px;font-weight:700;letter-spacing:.05em;z-index:50;opacity:0;pointer-events:none;transition:.25s;box-shadow:0 10px 40px #000a;text-align:center;max-width:90vw}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.good{border-color:var(--gr)}.toast.bad{border-color:var(--rd)}
+.ovl{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:60;backdrop-filter:blur(4px)}
+.ovl.hidden{display:none}
+.ovlbox{background:linear-gradient(#121c27,#0a1017);border:2px solid var(--line2);border-radius:20px;padding:26px;max-width:440px;width:90vw;text-align:center}
+.ovlbox h1{margin:0 0 6px;font-size:30px;letter-spacing:.08em}
+.ovlbox p{color:var(--dim);font-size:13px;line-height:1.6;margin:8px 0 18px;white-space:pre-line}
+.ovlbox .btn{width:100%;margin-top:8px}
+.fun .btn{min-height:54px;font-size:11px}
+.lightbar{display:flex;gap:6px;justify-content:center;margin-top:8px}
+.lightbar i{width:16px;height:16px;border-radius:50%;background:#222}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="brand"><img class="logo" id="logoImg" alt="EZ Space logo" src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSFBQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCT/wAARCAEkAaQDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD57ooor+qTwwooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooxmlFAABTgtJxTqQC7RRtWjFGBSGGwU0pTulKGouBHtxRtqYYNBVT0NHMFiAikqcqKbtWncLEVFSFRScU7iGUU44ppoAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAoooFABXUJoGnSfDl9dVZxqCamtozF/3YjMe7pj171zIxXb+GcX/wANfFlgOWtZLa/UewYqx/I1xY+coQjKLt70b+jaX6lQVyW4+J1xocdtpfhaK0hsLSJYzNLao0lzJ/FIdwyMnoPSoR8XddkGLnT9BuvXzdPQ5/LFcVgUbazWVYTrBN93u/Vj55dztv8AhZdvLzdeCvC8x7kWpTP5Gj/hPtAb/WfD7Qj67XkX+tcUBS7aP7Mw/RNekpL8mHPI7T/hLfBU/wDx8eAY4897fUJF/nWjpy/DnWNM1e5Oi3+miztS6SSX+7dKeEVVxySf5V5yVppFTPLYNWhOUf8At6T/ADYc76ibjRuNJSivTIHxPskVyocKQSrdD7GvVdd8b6E2m2GpWXhDw/cafOPJuLVoSkttMo5G8HkMOQcevpXlFLvYKVDHaTkjPBNcWKwMMRKMp393za39PwZUZNHdZ+HGv/8AQV8M3Df9vMAP/oQFMb4VXd8C/h/XdF1peoSG4Ecp/wCANj+dcODTlYqwYEgjoR1rP6nVp/warXlL3l+kvxHzJ7ov6v4b1nQJjFqmmXVow/56RkKfoehrMrqtK+JXizR4RBb6xNLAOkNyBMuPowNaI+JFlqv7vxL4U0i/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"><div>EZ SPACE<br><small>SL-84 HYPER SPEED</small></div></div>
+  <div class="clock" id="clock">T- --:--:--</div>
+  <div class="phase" id="phase">PRE-FLIGHT</div>
+  <div class="spacer"></div>
+  <button class="mc" id="mc">MASTER<br>CAUTION</button>
+  <div class="hgroup" id="warp"></div>
+  <button class="btn sm" id="snd">SOUND ON</button>
+  <button class="btn sm" id="fs">FULL SCREEN</button>
+  <button class="btn sm hold red" id="reset">HOLD: NEW MISSION</button>
+</header>
+<main>
+<!-- LEFT -->
+<section class="col">
+  <div class="panel"><h2>SYSTEMS POWER <em id="sysCount">0/8</em></h2>
+    <div class="grid2" id="sys"></div>
+    <button class="btn grn hold" id="powerAll" style="width:100%;margin-top:8px">HOLD: POWER UP ALL<span class="sub">flip every switch at once</span></button>
+  </div>
+  <div class="panel"><h2>ENGINE PREHEAT <em id="engLbl">MERLIN ×3</em></h2>
+    <div class="temps" id="temps"></div>
+    <div class="status" id="phStat">COLD</div>
+    <button class="btn a big" id="preheat" style="width:100%">PREHEAT ENGINES<span class="sub">warm up the turbopumps</span></button>
+  </div>
+  <div class="panel"><h2>LAUNCH CONTROL</h2>
+    <div class="next" id="next">STEP 1 ▸ POWER UP SYSTEMS</div>
+    <ul class="check" id="check"></ul>
+    <div class="guard" id="guard">
+      <button class="btn gsw" id="arm">MASTER ARM<span class="sub">tap to arm</span></button>
+      <div class="cover" id="cover">▲ LIFT SAFETY COVER ▲</div>
+    </div>
+    <button class="btn grn big hold" id="launch" style="width:100%">HOLD TO LAUNCH<span class="sub">starts 10 second countdown</span></button>
+    <div class="row" style="margin-top:8px">
+      <button class="btn" id="cdhold">HOLD COUNT</button>
+      <button class="btn pur hold" id="stage">HOLD: STAGE SEP<span class="sub">drop stage 1</span></button>
+    </div>
+    <button class="btn red big hold" id="abort" style="width:100%;margin-top:8px">HOLD: ABORT</button>
+  </div>
+  <div class="panel"><h2>MISSION LOG</h2><ul class="log" id="log"></ul></div>
+</section>
+
+<!-- CENTER -->
+<section class="col center">
+  <div class="panel" style="padding:8px">
+    <div class="window"><canvas id="scene"></canvas><div class="wtag">EXTERNAL CAM 1</div><div class="wtag rt">LIVE</div><img class="wlogo" alt="" src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSFBQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCT/wAARCAEkAaQDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD57ooor+qTwwooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooxmlFAABTgtJxTqQC7RRtWjFGBSGGwU0pTulKGouBHtxRtqYYNBVT0NHMFiAikqcqKbtWncLEVFSFRScU7iGUU44ppoAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAoooFABXUJoGnSfDl9dVZxqCamtozF/3YjMe7pj171zIxXb+GcX/wANfFlgOWtZLa/UewYqx/I1xY+coQjKLt70b+jaX6lQVyW4+J1xocdtpfhaK0hsLSJYzNLao0lzJ/FIdwyMnoPSoR8XddkGLnT9BuvXzdPQ5/LFcVgUbazWVYTrBN93u/Vj55dztv8AhZdvLzdeCvC8x7kWpTP5Gj/hPtAb/WfD7Qj67XkX+tcUBS7aP7Mw/RNekpL8mHPI7T/hLfBU/wDx8eAY4897fUJF/nWjpy/DnWNM1e5Oi3+miztS6SSX+7dKeEVVxySf5V5yVppFTPLYNWhOUf8At6T/ADYc76ibjRuNJSivTIHxPskVyocKQSrdD7GvVdd8b6E2m2GpWXhDw/cafOPJuLVoSkttMo5G8HkMOQcevpXlFLvYKVDHaTkjPBNcWKwMMRKMp393za39PwZUZNHdZ+HGv/8AQV8M3Df9vMAP/oQFMb4VXd8C/h/XdF1peoSG4Ecp/wCANj+dcODTlYqwYEgjoR1rP6nVp/warXlL3l+kvxHzJ7ov6v4b1nQJjFqmmXVow/56RkKfoehrMrqtK+JXizR4RBb6xNLAOkNyBMuPowNaI+JFlqv7vxL4U0i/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"></div>
+  </div>
+  <div class="panel"><h2>FLIGHT DATA</h2>
+    <div class="readouts">
+      <div><b>ALTITUDE</b><span id="rAlt">0 m</span></div>
+      <div><b>SPEED</b><span id="rVel">0 m/s</span></div>
+      <div><b>VERT SPEED</b><span id="rVs">0</span></div>
+      <div><b>DOWNRANGE</b><span id="rDr">0 km</span></div>
+      <div><b>APOAPSIS</b><span id="rApo">—</span></div>
+      <div><b>PERIAPSIS</b><span id="rPeri">—</span></div>
+      <div><b>G-FORCE</b><span id="rG">1.0 g</span></div>
+      <div><b>MACH</b><span id="rMach">0.0</span></div>
+      <div><b>DYN PRESS (Q)</b><span id="rQ">0 kPa</span></div>
+      <div><b>DELTA-V LEFT</b><span id="rDv">0</span></div>
+      <div><b>THRUST/WEIGHT</b><span id="rTwr">0.00</span></div>
+      <div><b>HULL TEMP</b><span id="rHull">15°C</span></div>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="panel" style="padding:8px"><h2>ATTITUDE <em id="adiTxt">PITCH 90°</em></h2><div class="cv"><canvas id="adi"></canvas></div></div>
+    <div class="panel" style="padding:8px"><h2>TRAJECTORY <button class="btn sm" id="trajMode" style="min-height:30px;padding:2px 8px;font-size:10px">AUTO</button></h2><div class="cv"><canvas id="traj"></canvas></div></div>
+  </div>
+  <div class="panel"><h2>WARNING LIGHTS <em>TAP MASTER CAUTION TO SILENCE</em></h2><div class="annun" id="annun"></div></div>
+</section>
+
+<!-- RIGHT -->
+<section class="col">
+  <div class="panel"><h2>THROTTLE & ENGINES <em id="thrTxt">0%</em></h2>
+    <div class="thrw">
+      <div class="thr" id="thr"><div class="fill"></div><div class="hd" id="thrHd">0</div></div>
+      <div class="thrbtns">
+        <button class="btn" data-thr="1">MAX</button>
+        <button class="btn" data-thr="0.75">75%</button>
+        <button class="btn" data-thr="0.5">50%</button>
+        <button class="btn" data-thr="0.25">25%</button>
+        <button class="btn red" data-thr="0">CUT</button>
+      </div>
+    </div>
+    <button class="btn a" id="engine" style="width:100%;margin-top:10px">ENGINE: OFF</button>
+    <div class="fuel">
+      <div class="fbar"><i id="f1"></i><span><em>STAGE 1 · RP-1/LOX</em><b id="f1t">100%</b></span></div>
+      <div class="fbar o"><i id="f2"></i><span><em>STAGE 2 · RP-1/LOX</em><b id="f2t">100%</b></span></div>
+    </div>
+  </div>
+  <div class="panel"><h2>AUTOPILOT <em id="apLbl">OFF</em></h2>
+    <button class="btn pur big" id="ap" style="width:100%">ENGAGE AUTOPILOT</button>
+    <div class="apstat" id="apStat">STANDBY</div>
+    <div class="grid2" id="apModes">
+      <button class="btn" data-mode="ASCENT">ORBIT<span class="sub">fly to orbit</span></button>
+      <button class="btn" data-mode="LAND">LAND<span class="sub">deorbit & land</span></button>
+      <button class="btn" data-mode="ALT">ALT HOLD<span class="sub">hover at altitude</span></button>
+      <button class="btn" data-mode="SPD">SPEED HOLD<span class="sub">cruise control</span></button>
+    </div>
+    <div class="setp"><button class="btn" id="altM">−</button><div class="v">TARGET ALTITUDE<b id="altV">200 km</b></div><button class="btn" id="altP">+</button></div>
+    <div class="setp"><button class="btn" id="spdM">−</button><div class="v">TARGET SPEED<b id="spdV">800 m/s</b></div><button class="btn" id="spdP">+</button></div>
+  </div>
+  <div class="panel"><h2>ATTITUDE CONTROL <em id="sasLbl">MANUAL</em></h2>
+    <div class="attw">
+      <div class="joy" id="joy"><div class="knob"></div>
+        <span class="jl" style="top:14px;left:50%;transform:translateX(-50%)">PITCH UP</span>
+        <span class="jl" style="bottom:14px;left:50%;transform:translateX(-50%)">PITCH DN</span>
+        <span class="jl" style="left:8px;top:50%;transform:translateY(-140%)">ROLL</span></div>
+      <div class="sas" id="sas">
+        <button class="btn" data-att="MAN">MANUAL</button>
+        <button class="btn" data-att="VERT">STRAIGHT UP</button>
+        <button class="btn" data-att="PRO">PROGRADE</button>
+        <button class="btn" data-att="RETRO">RETROGRADE</button>
+        <button class="btn" data-att="HRZN">HORIZON</button>
+        <button class="btn" data-att="LEVEL">WINGS LEVEL</button>
+      </div>
+    </div>
+  </div>
+  <div class="panel"><h2>BRAKES & LANDING</h2>
+    <div class="grid2">
+      <button class="btn a" id="airbrake">AIR BRAKES<span class="sub">grid fins</span></button>
+      <button class="btn a" id="retro">RETRO THRUST<span class="sub">press & hold</span></button>
+      <button class="btn g" id="gear">LANDING LEGS<span class="sub">stowed</span></button>
+      <button class="btn a hold" id="chute">HOLD: PARACHUTE<span class="sub">below 15 km</span></button>
+    </div>
+    <button class="btn red big hold" id="ebrake" style="width:100%;margin-top:8px">HOLD: EMERGENCY BRAKE<span class="sub">cut engine, all brakes on</span></button>
+  </div>
+  <div class="panel fun"><h2>CREW CABIN</h2>
+    <div class="grid3">
+      <button class="btn" id="radio">RADIO CHECK</button>
+      <button class="btn" id="horn">KLAXON</button>
+      <button class="btn" id="cabinLt">CABIN LIGHTS</button>
+      <button class="btn" id="camera">CAM PHOTO</button>
+      <button class="btn" id="landLt">LANDING LIGHTS</button>
+      <button class="btn" id="status">STATUS CHECK</button>
+    </div>
+    <div class="lightbar" id="lightbar"></div>
+  </div>
+</section>
+</main>
+</div>
+<div class="toast" id="toast"></div>
+<div class="ovl hidden" id="ovl"><div class="ovlbox"><img class="ovlLogo" alt="EZ Space" src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSFBQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCT/wAARCAEkAaQDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD57ooor+qTwwooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooxmlFAABTgtJxTqQC7RRtWjFGBSGGwU0pTulKGouBHtxRtqYYNBVT0NHMFiAikqcqKbtWncLEVFSFRScU7iGUU44ppoAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAoooFABXUJoGnSfDl9dVZxqCamtozF/3YjMe7pj171zIxXb+GcX/wANfFlgOWtZLa/UewYqx/I1xY+coQjKLt70b+jaX6lQVyW4+J1xocdtpfhaK0hsLSJYzNLao0lzJ/FIdwyMnoPSoR8XddkGLnT9BuvXzdPQ5/LFcVgUbazWVYTrBN93u/Vj55dztv8AhZdvLzdeCvC8x7kWpTP5Gj/hPtAb/WfD7Qj67XkX+tcUBS7aP7Mw/RNekpL8mHPI7T/hLfBU/wDx8eAY4897fUJF/nWjpy/DnWNM1e5Oi3+miztS6SSX+7dKeEVVxySf5V5yVppFTPLYNWhOUf8At6T/ADYc76ibjRuNJSivTIHxPskVyocKQSrdD7GvVdd8b6E2m2GpWXhDw/cafOPJuLVoSkttMo5G8HkMOQcevpXlFLvYKVDHaTkjPBNcWKwMMRKMp393za39PwZUZNHdZ+HGv/8AQV8M3Df9vMAP/oQFMb4VXd8C/h/XdF1peoSG4Ecp/wCANj+dcODTlYqwYEgjoR1rP6nVp/warXlL3l+kvxHzJ7ov6v4b1nQJjFqmmXVow/56RkKfoehrMrqtK+JXizR4RBb6xNLAOkNyBMuPowNaI+JFlqv7vxL4U0i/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"><h1 id="ovlT">TOUCHDOWN</h1><p id="ovlS"></p>
+  <button class="btn grn big" id="ovlAgain">FLY AGAIN</button><button class="btn" id="ovlClose">KEEP LOOKING</button></div></div>
+
+<script id="core">
+/* ===================== FLIGHT SIMULATION CORE ===================== */
+const Core=(()=>{
+'use strict';
+const R=6371000,GM=3.986004e14,G0=9.80665,PAYLOAD=8000,DT=0.02,D2R=Math.PI/180,R2D=180/Math.PI;
+const STG=[
+ {name:'STAGE 1',dry:25000,fuel:400000,thrust:7.6e6,isp:290,labels:['E1','E2','E3'],eng:'MERLIN ×3'},
+ {name:'STAGE 2',dry:4000,fuel:110000,thrust:9.8e5,isp:345,labels:['MVAC'],eng:'MERLIN VAC'}];
+const RETRO_F=180e3,RETRO_ISP=240,CHUTE_CDA=5000,CHUTE_MAXG=2.8;
+const SYS=[['avionics','AVIONICS'],['fuel','FUEL PUMPS'],['hyd','HYDRAULICS'],['cool','COOLANT'],['comms','COMMS'],['o2','CABIN O₂'],['shield','HEAT SHIELD'],['lights','NAV LIGHTS']];
+const hooks={log(){},sound(){},toast(){}};
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const wrap=a=>((a+180)%360+360)%360-180;
+let S;
+function fresh(){return{
+ met:null,cd:null,cdHold:false,stage:0,fuel:[STG[0].fuel,STG[1].fuel],
+ alt:0,phi:0,vx:0,vy:0,pitch:90,roll:0,throttle:0,engine:false,temps:[15,15,15],engOK:[true,true,true],
+ sys:Object.fromEntries(SYS.map(s=>[s[0],false])),preheat:false,cover:false,armed:false,
+ ap:{on:false,mode:'ASCENT',alt:200,spd:800,sub:'STANDBY',stage:'',burn:false,i:0},
+ apPitch:null,att:'MAN',airbrake:false,retro:false,retroOn:false,ebrake:0,chute:'STOWED',gear:false,
+ warp:1,trail:[],trailT:0,launched:false,done:null,abort:false,g:1,q:0,hull:15,cabin:101.3,
+ maxQ:0,maxG:0,maxAlt:0,maxV:0,thrustFrac:0,mass:0,apo:0,peri:-R,orb:null,joy:{x:0,y:0,active:false},
+ apDiscT:0,flags:{},events:[]
+};}
+function log(m,c){hooks.log(m,c||'');}
+function sound(n,a){hooks.sound(n,a);}
+function toast(m,c){hooks.toast(m,c);}
+function once(k,fn){if(!S.flags[k]){S.flags[k]=1;fn();}}
+function massNow(){return PAYLOAD+STG[1].dry+S.fuel[1]+(S.stage===0?STG[0].dry+S.fuel[0]:0);}
+function preheatReady(){return S.stage===1||S.temps.every((t,i)=>!S.engOK[i]||t>=600);}
+function checklist(){return[['AVIONICS',S.sys.avionics],['FUEL PUMPS',S.sys.fuel],['HYDRAULICS',S.sys.hyd],['COOLANT',S.sys.cool],['PREHEAT',preheatReady()],['MASTER ARM',S.armed]];}
+function firstNoGo(){const c=checklist().find(x=>!x[1]);return c?c[0]:null;}
+function working(){return S.engOK.filter(Boolean).length/S.engOK.length;}
+function canIgnite(){
+ if(!S.sys.fuel)return'Turn on the FUEL PUMPS first!';
+ if(!S.sys.avionics)return'Turn on AVIONICS first!';
+ if(S.fuel[S.stage]<=0)return'This stage is out of propellant!';
+ if(!S.engOK.some(Boolean))return'Engines are cooling down — wait a moment!';
+ if(S.stage===0&&Math.max(...S.temps.filter((t,i)=>S.engOK[i]))<450)return'Engines are too cold — PREHEAT them!';
+ return null;}
+function deltaV(){const st=STG[S.stage];let m=massNow();let dv=st.isp*G0*Math.log(m/(m-S.fuel[S.stage]));
+ if(S.stage===0){const m2=PAYLOAD+STG[1].dry+S.fuel[1];dv+=STG[1].isp*G0*Math.log(m2/(m2-S.fuel[1]));}return dv;}
+
+/* ---------- commands (return a message string if refused) ---------- */
+function toggleSys(k){S.sys[k]=!S.sys[k];const n=SYS.find(s=>s[0]===k)[1];log(`${n} ${S.sys[k]?'ONLINE':'OFFLINE'}`,S.sys[k]?'ok':'warn');
+ if(k==='avionics'&&!S.sys[k])apOff('AVIONICS OFFLINE');
+ if(!S.sys[k]&&S.preheat&&(k==='fuel'||k==='avionics')){S.preheat=false;log('PREHEAT STOPPED','warn');}
+ if(k==='comms'&&S.sys[k])log('EZ CONTROL: "SL-84, we read you five by five."','info');}
+function powerAll(){['avionics','fuel','hyd','cool','comms','o2','lights'].forEach(k=>S.sys[k]=true);log('POWER-UP SEQUENCE COMPLETE — ALL BUSES NOMINAL','ok');}
+function togglePreheat(){
+ if(S.stage===1)return'Stage 2 vacuum engine needs no preheat!';
+ if(!S.preheat&&(!S.sys.fuel||!S.sys.avionics))return'Preheat needs FUEL PUMPS and AVIONICS on!';
+ S.preheat=!S.preheat;log(S.preheat?'TURBOPUMP CHILL-DOWN & PREHEAT STARTED':'PREHEAT OFF',S.preheat?'info':'');return null;}
+function setCover(o){S.cover=o;if(!o&&S.armed){S.armed=false;log('MASTER ARM — SAFE','warn');}}
+function toggleArm(){S.armed=!S.armed;log(S.armed?'MASTER ARM — ARMED':'MASTER ARM — SAFE',S.armed?'warn':'');}
+function startCountdown(){
+ if(S.launched)return'Already flying!';
+ if(S.cd!==null)return'Countdown is already running!';
+ const n=firstNoGo();if(n)return`Not ready: ${n} is NO-GO`;
+ S.cd=10;S.cdHold=false;log('LAUNCH DIRECTOR: "All stations GO. Starting terminal count."','ok');return null;}
+function toggleCdHold(){if(S.cd===null)return'No countdown running.';S.cdHold=!S.cdHold;
+ if(!S.cdHold){const n=firstNoGo();if(n){S.cdHold=true;return`Can't resume: ${n} is NO-GO`;}}
+ log(S.cdHold?'HOLD HOLD HOLD — COUNTDOWN HOLDING':'COUNTDOWN RESUMED',S.cdHold?'warn':'ok');return null;}
+function stageSep(auto){
+ if(S.stage!==0)return'Stage 1 is already gone!';
+ if(!S.launched)return'Can\'t separate on the launch pad!';
+ S.stage=1;S.temps=[Math.max(600,...S.temps)];S.engOK=[true];S.preheat=false;
+ log(auto?'MECO — MAIN ENGINE CUTOFF':'STAGE 1 SHUTDOWN','info');
+ log('STAGE SEPARATION CONFIRMED','ok');sound('sep');S.events.push({t:'sep',alt:S.alt});
+ if(S.engine)log('MVAC IGNITION — SECOND STAGE BURN','ok');return null;}
+function abort(){
+ if(!S.launched){if(S.cd===null)return'Nothing to abort — we\'re safe on the pad.';
+  S.cd=null;S.cdHold=false;S.armed=false;S.cover=false;S.engine=false;log('LAUNCH SCRUBBED — VEHICLE SAFED','warn');return null;}
+ if(S.done)return'Already on the ground.';
+ S.abort=true;S.engine=false;S.throttle=0;apOff();log('ABORT! ABORT! ABORT! — RECOVERY MODE','bad');sound('alarm');return null;}
+function setEngine(on){
+ if(!S.launched||S.done==='LOST'){if(on)return'Use HOLD TO LAUNCH to start the engines.';}
+ if(on){const r=canIgnite();if(r)return r;S.engine=true;S.abort=false;if(S.throttle<0.05)S.throttle=0.5;log(`${STG[S.stage].eng} IGNITION`,'ok');sound('ignite');}
+ else{if(S.engine)log('ENGINE CUTOFF','info');S.engine=false;}return null;}
+function setThrottle(t){S.throttle=clamp(t,0,1);}
+function apOff(reason){if(S.ap.on){S.ap.on=false;S.apPitch=null;S.apDiscT=4;log('AUTOPILOT DISENGAGED'+(reason?' — '+reason:''),'warn');sound('apdisc');}}
+function apToggle(){
+ if(S.ap.on){apOff();return null;}
+ if(!S.sys.avionics)return'Autopilot needs AVIONICS on!';
+ if(S.done==='LOST')return'Vehicle lost.';
+ S.ap.on=true;S.abort=false;S.ap.stage='';S.ap.burn=false;S.ap.i=0;
+ log(`AUTOPILOT ENGAGED — ${modeName(S.ap.mode)}`,'ok');sound('apon');return null;}
+function modeName(m){return{ASCENT:'ORBIT INSERTION',LAND:'DEORBIT & LAND',ALT:'ALTITUDE HOLD',SPD:'SPEED HOLD'}[m];}
+function apMode(m){S.ap.mode=m;S.ap.stage='';S.ap.burn=false;S.ap.i=0;log(`AP MODE: ${modeName(m)}`,'info');}
+function manualOverride(){if(S.ap.on)apOff('MANUAL OVERRIDE');S.att='MAN';}
+function deployChute(){
+ if(S.chute==='OPEN'){S.chute='CUT';log('PARACHUTE RELEASED','info');return null;}
+ if(S.chute==='CUT')return'Parachute already used!';
+ if(!S.launched)return'No parachute on the launch pad!';
+ const v=Math.hypot(S.vx,S.vy);
+ if(S.alt>15000)return`Too high for parachute! Wait until below 15 km.`;
+ if(v>450)return`Too fast! Slow below 450 m/s first (air brakes help).`;
+ S.chute='OPEN';log('DROGUE… MAINS DEPLOYED — GOOD CHUTES!','ok');sound('chute');return null;}
+function toggleGear(){S.gear=!S.gear;log(S.gear?'LANDING LEGS DOWN & LOCKED':'LANDING LEGS STOWED','info');sound('gear');}
+function toggleAirbrake(){S.airbrake=!S.airbrake;log(S.airbrake?'GRID FINS DEPLOYED':'GRID FINS STOWED','info');sound('gear');}
+function eBrake(){apOff('EMERGENCY BRAKE');S.engine=false;S.throttle=0;S.airbrake=true;S.ebrake=6;log('EMERGENCY BRAKE — ENGINE CUT, FINS OUT, RETROS FIRING','bad');sound('alarm');}
+
+/* ---------- orbital mechanics ---------- */
+function orbitCalc(){
+ const r=R+S.alt,v2=S.vx*S.vx+S.vy*S.vy,eps=v2/2-GM/r,h=r*S.vx,p=h*h/GM;
+ const e=Math.sqrt(Math.max(0,1+2*eps*h*h/(GM*GM)));
+ if(eps<0){const a=-GM/(2*eps);S.apo=a*(1+e)-R;S.peri=a*(1-e)-R;}else{S.apo=Infinity;S.peri=p/(1+e)-R;}
+ let nu=0;if(e>1e-6&&r>0){nu=Math.acos(clamp((p/r-1)/e,-1,1));if(S.vy<0)nu=-nu;}
+ S.orb={p,e,eps,w:S.phi-nu};}
+
+/* ---------- attitude ---------- */
+function attitude(dt){
+ if(!S.launched||S.done){S.pitch=90;S.roll+=clamp(-S.roll,-40*dt,40*dt);return;}
+ const hyd=S.sys.hyd,rate=hyd?15:0;
+ if(S.joy.active){if(hyd){S.pitch=wrap(S.pitch+S.joy.y*30*dt);S.roll=wrap(S.roll+S.joy.x*60*dt);}return;}
+ const v=Math.hypot(S.vx,S.vy);let tgt=S.apPitch;
+ if(tgt==null){switch(S.att){case'PRO':tgt=v>2?Math.atan2(S.vy,S.vx)*R2D:null;break;case'RETRO':tgt=v>2?Math.atan2(-S.vy,-S.vx)*R2D:null;break;
+  case'VERT':tgt=90;break;case'HRZN':tgt=0;break;}}
+ if(tgt!=null){const d=wrap(tgt-S.pitch);S.pitch=wrap(S.pitch+clamp(d,-rate*dt,rate*dt));}
+ if(S.att!=='MAN'||S.apPitch!=null)S.roll+=clamp(-S.roll,-rate*2*dt,rate*2*dt);}
+
+/* ---------- autopilot ---------- */
+function ensureEngine(){if(!S.engine&&S.launched&&!canIgnite()){S.engine=true;log(`${STG[S.stage].eng} IGNITION (AP)`,'ok');sound('ignite');}}
+function autopilot(dt,g,r,mass){
+ const ap=S.ap,st=STG[S.stage],v=Math.hypot(S.vx,S.vy),Fmax=st.thrust*working();
+ const pro=v>2?Math.atan2(S.vy,S.vx)*R2D:90;
+ S.apPitch=null;
+ if(S.done==='LANDED'){ap.sub='LANDED — AP STANDBY';return;}
+ if(!S.launched){ap.sub=S.cd!==null?'READY — WAITING FOR LIFTOFF':'ARMED — START THE COUNTDOWN';return;}
+ if(ap.mode==='ASCENT'){
+  const tgt=ap.alt*1000;
+  if(S.stage===0&&S.fuel[0]<=0)stageSep(true);
+  if(ap.stage==='ORBIT'){S.apPitch=pro;S.throttle=0;ap.sub=`IN ORBIT ${(S.apo/1000).toFixed(0)} × ${(S.peri/1000).toFixed(0)} km`;return;}
+  if(ap.stage!=='CIRC'){
+   const coasting=ap.stage==='COAST';
+   if(S.apo<tgt-(coasting?2500:0)){
+    ap.stage='BURN';
+    let p=S.alt<1200?90:90-90*Math.pow(clamp((S.alt-1200)/90000,0,1),0.55);
+    if(S.alt>40000&&S.vy<150)p=Math.max(p,clamp((150-S.vy)*0.15,0,35));
+    S.apPitch=p;
+    if(S.q>30000){S.throttle=0.7;once('maxq',()=>log('THROTTLING DOWN FOR MAX-Q','info'));}
+    else{S.throttle=1;if(S.flags.maxq)once('maxq2',()=>log('THROTTLE UP — PAST MAX-Q','ok'));}
+    ensureEngine();ap.sub=S.stage===0?(S.alt<1200?'VERTICAL CLIMB — CLEARING TOWER':'GRAVITY TURN'):'SECOND STAGE BURN';
+   }else{
+    if(!coasting){log(`${S.stage===0?'MECO':'SECO-1'} — APOAPSIS ${(S.apo/1000).toFixed(0)} km`,'ok');ap.stage='COAST';}
+    S.throttle=0;S.apPitch=pro;ap.sub=`COAST TO APOAPSIS · ${Math.max(0,(S.apo-S.alt)/1000).toFixed(1)} km to go`;
+    if(S.alt>70000&&S.vy<25){ap.stage='CIRC';log('CIRCULARIZATION BURN START','info');}
+   }
+  }
+  if(ap.stage==='CIRC'){
+   const vc=Math.sqrt(GM/r),dv=vc-S.vx;
+   S.apPitch=clamp(-S.vy*0.6,-25,25);S.throttle=clamp(dv/40,0.05,1);ensureEngine();
+   ap.sub=`CIRCULARIZING · Δv ${Math.max(0,dv).toFixed(0)} m/s`;
+   if(dv<=0.5||S.peri>=Math.min(tgt,S.alt)-3000){S.throttle=0;ap.stage='ORBIT';
+    log(`SECO-2 — ORBIT ACHIEVED! ${(S.apo/1000).toFixed(0)} × ${(S.peri/1000).toFixed(0)} km`,'ok');sound('success');toast('🛰️ ORBIT ACHIEVED — GO EZ SPACE!','good');}
+  }
+  if(S.fuel[S.stage]<=0&&S.stage===1&&ap.stage!=='ORBIT'){ap.sub='OUT OF PROPELLANT';}
+  return;}
+ if(ap.mode==='ALT'){
+  const tgt=ap.alt*1000,des=clamp((tgt-S.alt)*0.04,-120,120);S.apPitch=90;
+  const sinp=Math.max(0.2,Math.sin(S.pitch*D2R)),aNeed=g-S.vx*S.vx/r+(des-S.vy)*0.9;
+  S.throttle=Fmax>0?clamp(mass*aNeed/(Fmax*sinp),0,1):0;ensureEngine();
+  ap.sub=`HOLDING ${ap.alt} km · ${Math.abs(S.alt-tgt)<500?'ON TARGET':(S.alt<tgt?'CLIMBING':'DESCENDING')}`;return;}
+ if(ap.mode==='SPD'){
+  const err=ap.spd-v;ap.i=clamp(ap.i+err*dt,-300,1500);
+  S.throttle=clamp(0.02*err+0.0008*ap.i,0,1);if(S.throttle>0.02)ensureEngine();
+  ap.sub=`CRUISE ${ap.spd} m/s · now ${v.toFixed(0)}`;return;}
+ if(ap.mode==='LAND'){
+  if(S.alt>70000&&ap.stage!=='ENTRY'){
+   if(S.peri>55000){ap.stage='DEORBIT';S.apPitch=Math.atan2(-S.vy,-S.vx)*R2D;
+    const d=Math.abs(wrap(S.apPitch-S.pitch));S.throttle=d<10?1:0;if(d<10)ensureEngine();
+    ap.sub=d<10?`DEORBIT BURN · periapsis ${(S.peri/1000).toFixed(0)} km`:'FLIPPING TO RETROGRADE';return;}
+   else{if(ap.stage==='DEORBIT')log('DEORBIT BURN COMPLETE — ENTRY INTERFACE AHEAD','ok');ap.stage='ENTRY';}}
+  recovery(dt,true,g,mass,Fmax);}}
+function recovery(dt,powered,g,mass,Fmax){
+ const ap=S.ap,v=Math.hypot(S.vx,S.vy);
+ S.apPitch=v>2?Math.atan2(-S.vy,-S.vx)*R2D:90;
+ if(S.alt>30000&&v>1500&&!S.sys.shield){S.sys.shield=true;log('HEAT SHIELD ONLINE (AUTO)','info');}
+ if(v<700&&S.q<20000&&!S.airbrake&&S.alt<40000){S.airbrake=true;log('GRID FINS DEPLOYED (AUTO)','info');}
+ if(S.chute==='STOWED'&&S.alt<9000&&v<320&&S.vy<0)deployChute();
+ if(S.alt<2500&&!S.gear){S.gear=true;log('LANDING LEGS DOWN (AUTO)','info');}
+ let sub=S.alt>70000?'COASTING TO ENTRY INTERFACE':S.alt>25000?'ATMOSPHERIC ENTRY — PLASMA BLACKOUT':S.chute==='OPEN'?'UNDER PARACHUTES':'TERMINAL DESCENT';
+ if(powered&&S.stage===0&&S.alt<20000)S.preheat=true;
+ if(powered&&Fmax>0&&S.fuel[S.stage]>0&&S.sys.fuel){
+  const aMax=Fmax/mass-g;
+  if(!ap.burn&&aMax>1&&S.vy<-6&&S.alt<(S.vy*S.vy)/(2*aMax*0.65)+40){ap.burn=true;log('LANDING BURN START!','ok');}
+  if(ap.burn){const des=-Math.max(2.5,Math.min(S.alt*0.12,300)),sinp=Math.max(0.3,Math.sin(S.pitch*D2R));
+   S.throttle=clamp(mass*(g+(des-S.vy)*1.5)/(Fmax*sinp),0,Math.min(1,4.5*G0*mass/Fmax));ensureEngine();sub='LANDING BURN';}
+  else S.throttle=0;}
+ else if(powered)S.throttle=0;
+ ap.sub=sub;}
+
+/* ---------- touchdown ---------- */
+function touchdown(){
+ const vz=-S.vy,vh=Math.abs(S.vx),lim=S.gear?15:7;S.alt=0;
+ if(vz<=lim&&vh<=30){S.done='LANDED';S.engine=false;S.throttle=0;S.abort=false;if(S.ap.on){S.ap.on=false;S.apPitch=null;}
+  S.events.push({t:'land',vz,vh});log(`TOUCHDOWN at ${vz.toFixed(1)} m/s — THE SL-84 HAS LANDED!`,'ok');sound('success');S.vy=0;S.vx=0;}
+ else{S.done='LOST';S.engine=false;S.events.push({t:'lost',vz,vh});
+  log(`RUD — RAPID UNSCHEDULED DISASSEMBLY at ${vz.toFixed(0)} m/s`,'bad');sound('boom');}}
+
+/* ---------- main step ---------- */
+function step(dt){
+ if(!S||S.done==='LOST')return;
+ if(S.cd!==null&&!S.launched){
+  if(!S.cdHold&&firstNoGo()){S.cdHold=true;log(`AUTO HOLD — ${firstNoGo()} NO-GO`,'warn');sound('apdisc');}
+  if(!S.cdHold){const prev=Math.ceil(S.cd);S.cd-=dt;const now=Math.ceil(S.cd);
+   if(now!==prev&&now>=0){sound('tick',now);if(now===3)log('IGNITION SEQUENCE START','info');if(now===1)log('…ALL ENGINES RUNNING','info');}
+   if(S.cd<=0){S.cd=null;S.met=0;S.engine=true;S.preheat=false;if(S.throttle<0.05)S.throttle=1;log('T-0 — LIFTOFF COMMIT','ok');sound('ignite');}}}
+ if(S.met!==null)S.met+=dt;
+ if(S.apDiscT>0)S.apDiscT-=dt;
+ const st=STG[S.stage],r=R+S.alt,g=GM/(r*r),mass=massNow();S.mass=mass;
+ if(S.engine&&!S.sys.fuel){S.engine=false;log('FLAMEOUT — FUEL PUMPS OFFLINE','bad');}
+ if(S.engine&&S.fuel[S.stage]<=0){S.engine=false;log(`${st.name} PROPELLANT DEPLETED`,'warn');if(S.stage===0&&!S.ap.on)toast('Stage 1 is empty — STAGE SEP!','');}
+ if(S.ap.on&&!S.sys.avionics)apOff('AVIONICS OFFLINE');
+ if(S.ap.on)autopilot(dt,g,r,mass);else if(S.abort)recovery(dt,false,g,mass,0);else S.apPitch=null;
+ if(S.ebrake>0){S.ebrake-=dt;S.throttle=0;S.engine=false;}
+ attitude(dt);
+ const tf=S.engine?S.throttle*working():0;S.thrustFrac=tf;
+ const F=st.thrust*tf;S.fuel[S.stage]=Math.max(0,S.fuel[S.stage]-F/(st.isp*G0)*dt);
+ const th=S.pitch*D2R;let ax=F*Math.cos(th)/mass,ay=F*Math.sin(th)/mass;
+ const v=Math.hypot(S.vx,S.vy);
+ S.retroOn=(S.retro||S.ebrake>0)&&S.sys.fuel&&S.fuel[S.stage]>0&&v>0.3&&S.launched&&!S.done;
+ if(S.retroOn){const a=RETRO_F/mass;ax-=a*S.vx/v;ay-=a*S.vy/v;S.fuel[S.stage]=Math.max(0,S.fuel[S.stage]-RETRO_F/(RETRO_ISP*G0)*dt);}
+ const rho=S.alt<150000?1.225*Math.exp(-S.alt/8500):0,q=0.5*rho*v*v;S.q=q;
+ let D=q*(3.2+(S.airbrake?9:0)+(S.gear&&S.launched?0.6:0));
+ if(S.chute==='OPEN')D+=Math.min(q*CHUTE_CDA,CHUTE_MAXG*mass*G0);
+ if(v>0.01){ax-=D*S.vx/v/mass;ay-=D*S.vy/v/mass;}
+ S.g=Math.hypot(ax,ay)/G0;
+ ay+=-g+S.vx*S.vx/r;ax+=-S.vx*S.vy/r;
+ S.vx+=ax*dt;S.vy+=ay*dt;S.alt+=S.vy*dt;S.phi+=S.vx/r*dt;
+ const onSurf=!S.launched||S.done==='LANDED';
+ if(S.alt<=0){if(onSurf){S.alt=0;if(S.vy<0)S.vy=0;S.vx*=Math.max(0,1-3*dt);S.g=1;}else touchdown();}
+ if(!S.launched&&S.alt>2){S.launched=true;log('LIFTOFF! WE HAVE LIFTOFF!','ok');sound('liftoff');toast('🚀 LIFTOFF!','good');}
+ if(S.done==='LANDED'&&S.alt>2){S.done=null;log('LIFTOFF — HOP!','ok');}
+ // engine temps
+ for(let i=0;i<S.temps.length;i++){
+  let tgt=15,tau=20;
+  if(S.preheat&&S.sys.fuel&&S.sys.avionics&&S.stage===0){tgt=660+i*7;tau=2.2+i*0.35;}
+  if(S.engine&&S.engOK[i]&&tf>0){tgt=640+S.throttle*300+(S.sys.cool?0:420);tau=3;}
+  S.temps[i]+=(tgt-S.temps[i])*(1-Math.exp(-dt/tau));
+  const lbl=st.labels[i];
+  if(S.temps[i]>1100&&S.engOK[i]){S.engOK[i]=false;log(`${lbl} AUTO-SHUTDOWN — OVERTEMP! Turn on COOLANT`,'bad');sound('alarm');toast(`${lbl} overheated! Turn on COOLANT`,'bad');}
+  if(!S.engOK[i]&&S.temps[i]<700){S.engOK[i]=true;log(`${lbl} COOLED — BACK ONLINE`,'ok');}}
+ // hull & cabin
+ const H=Math.sqrt(rho)*v*v*v,hullT=15+H/1e10*1300*(S.sys.shield?0.55:1);
+ S.hull+=(hullT-S.hull)*(1-Math.exp(-dt/6));
+ const amb=101.3*Math.exp(-S.alt/8500);S.cabin+=((S.sys.o2?101.3:amb)-S.cabin)*(1-Math.exp(-dt/(S.sys.o2?6:60)));
+ // milestones
+ if(S.launched&&!S.done){
+  if(S.q>S.maxQ)S.maxQ=q;else if(S.maxQ>15000&&q<S.maxQ*0.97)once('maxqpass',()=>log(`MAX-Q PASSED (${(S.maxQ/1000).toFixed(1)} kPa)`,'info'));
+  if(v>343&&S.alt<20000)once('mach1',()=>{log('SUPERSONIC — MACH 1!','info');sound('boomlet');});
+  if(S.alt>100000)once('karman',()=>{log('CROSSED THE KÁRMÁN LINE — WELCOME TO SPACE!','ok');toast('✨ YOU ARE IN SPACE! (100 km)','good');sound('success');});
+  S.maxG=Math.max(S.maxG,S.g);S.maxAlt=Math.max(S.maxAlt,S.alt);S.maxV=Math.max(S.maxV,v);}
+ S.trailT+=dt;if(S.launched&&S.trailT>=1&&!S.done){S.trailT=0;S.trail.push([S.phi,S.alt]);if(S.trail.length>5000)S.trail.shift();}
+ orbitCalc();}
+
+function warnings(){
+ const w={},L=S.launched&&!S.done;
+ w['OVERTEMP']=S.temps.some((t,i)=>S.engOK[i]&&t>1000)?2:0;
+ w['ENGINE OUT']=S.engOK.some(o=>!o)?2:0;
+ const ff=S.fuel[S.stage]/STG[S.stage].fuel;w['LOW FUEL']=ff<0.1&&ff>0?1:0;
+ w['STAGE EMPTY']=S.fuel[S.stage]<=0?2:0;
+ w['MAX-Q']=S.q>28000?1:0;
+ w['HIGH G']=S.g>5?(S.g>8?2:1):0;
+ w['HULL HEAT']=S.hull>900?2:S.hull>400?1:0;
+ w['NO HYDRAULICS']=L&&!S.sys.hyd?1:0;
+ w['COMMS LOST']=L&&!S.sys.comms?1:0;
+ w['CABIN PRESS']=S.cabin<70?2:0;
+ w['AP DISCONNECT']=S.apDiscT>0?1:0;
+ w['LEGS UP']=L&&!S.gear&&S.alt<3000&&S.vy<-1?2:0;
+ return w;}
+function phase(){
+ if(S.done==='LOST')return'VEHICLE LOST';if(S.done==='LANDED')return'LANDED';if(S.abort)return'ABORT / RECOVERY';
+ if(!S.launched)return S.cd!==null?(S.cdHold?'COUNTDOWN HOLD':'TERMINAL COUNT'):S.armed?'ARMED':S.preheat?'ENGINE PREHEAT':'PRE-FLIGHT';
+ if(S.peri>100000)return'IN ORBIT';
+ if(S.thrustFrac>0)return S.vy>=0?'POWERED ASCENT':'POWERED DESCENT';
+ if(S.chute==='OPEN')return'UNDER CANOPY';return S.vy>=0?'COASTING UP':'FALLING';}
+function reset(){S=fresh();}
+reset();
+return{get S(){return S},R,GM,G0,DT,STG,SYS,hooks,step,reset,checklist,firstNoGo,preheatReady,canIgnite,deltaV,warnings,phase,
+ toggleSys,powerAll,togglePreheat,setCover,toggleArm,startCountdown,toggleCdHold,stageSep,abort,setEngine,setThrottle,
+ apToggle,apMode,apOff,modeName,manualOverride,deployChute,toggleGear,toggleAirbrake,eBrake};
+})();
+if(typeof module!=='undefined')module.exports=Core;
+</script>
+
+<script>
+/* ===================== USER INTERFACE ===================== */
+(()=>{
+'use strict';
+const C=Core,$=id=>document.getElementById(id),D2R=Math.PI/180,clamp=(v,a,b)=>v<a?a:v>b?b:v;
+/* ---------- audio ---------- */
+const A={ctx:null,on:true,rg:null,lp:null,alarmT:0};
+function audioInit(){if(A.ctx)return;try{const c=new(window.AudioContext||window.webkitAudioContext)();A.ctx=c;
+ const buf=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=buf.getChannelData(0);let l=0;
+ for(let i=0;i<d.length;i++){l=(l+0.02*(Math.random()*2-1))/1.02;d[i]=l*3.5;}
+ const src=c.createBufferSource();src.buffer=buf;src.loop=true;const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=260;
+ const g=c.createGain();g.gain.value=0;src.connect(lp).connect(g).connect(c.destination);src.start();A.rg=g;A.lp=lp;A.buf=buf;}catch(e){}}
+function tone(f,dur=.06,type='square',vol=.05,when=0,slide){if(!A.ctx||!A.on)return;const c=A.ctx,t=c.currentTime+when,o=c.createOscillator(),g=c.createGain();
+ o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+dur);
+ g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(c.destination);o.start(t);o.stop(t+dur+.05);}
+function noise(dur,vol,freq){if(!A.ctx||!A.on)return;const c=A.ctx,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();
+ s.buffer=A.buf;f.type='lowpass';f.frequency.value=freq||800;g.gain.setValueAtTime(vol,c.currentTime);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+dur);
+ s.connect(f).connect(g).connect(c.destination);s.start();s.stop(c.currentTime+dur+.05);}
+const click=()=>tone(1500,.025,'square',.025);
+const nopeSnd=()=>{tone(220,.12,'sawtooth',.05);tone(165,.16,'sawtooth',.05,.1);};
+const SND={tick:n=>n===0?tone(1600,.5,'sine',.12):tone(1000,.12,'sine',.1),ignite:()=>noise(1.6,.6,500),liftoff:()=>{noise(2.5,.7,300);[523,659,784].forEach((f,i)=>tone(f,.2,'triangle',.06,i*.12));},
+ sep:()=>{tone(90,.4,'sine',.3,0,40);noise(.5,.4,1200);},alarm:()=>{for(let i=0;i<3;i++){tone(880,.15,'square',.06,i*.3);tone(660,.15,'square',.06,i*.3+.15);}},
+ apdisc:()=>{tone(1200,.15,'sine',.08);tone(900,.15,'sine',.08,.18);tone(600,.25,'sine',.08,.36);},apon:()=>{tone(600,.1,'sine',.08);tone(900,.1,'sine',.08,.12);tone(1200,.18,'sine',.08,.24);},
+ success:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.25,'triangle',.08,i*.13)),boom:()=>{noise(3,1,400);tone(60,1.5,'sine',.5,0,25);},
+ chute:()=>{noise(.6,.3,2000);tone(300,.3,'sine',.08,.2,500);},gear:()=>{tone(180,.25,'sawtooth',.05,0,90);tone(120,.1,'square',.08,.27);},boomlet:()=>{noise(.4,.6,600);}};
+C.hooks.sound=(n,a)=>{SND[n]&&SND[n](a);};
+addEventListener('pointerdown',()=>{audioInit();if(A.ctx&&A.ctx.state==='suspended')A.ctx.resume();},{capture:true});
+const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+/* ---------- toast + log ---------- */
+let toastT;const toastEl=$('toast');
+function toast(m,c){toastEl.textContent=m;toastEl.className='toast show '+(c||'');clearTimeout(toastT);toastT=setTimeout(()=>toastEl.className='toast',2600);}
+C.hooks.toast=toast;
+const hms=t=>{t=Math.max(0,Math.floor(t));return[Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(x=>String(x).padStart(2,'0')).join(':');};
+function metStr(){const s=C.S;if(s.met!=null)return'T+'+hms(s.met);if(s.cd!=null)return'T-'+hms(Math.ceil(s.cd));return'T- --:--:--';}
+const logEl=$('log');
+C.hooks.log=(m,c)=>{const li=document.createElement('li');li.className=c;const i=document.createElement('i');i.textContent=metStr();li.append(i,document.createTextNode(m));logEl.prepend(li);while(logEl.children.length>80)logEl.lastChild.remove();};
+/* ---------- button helpers (every button always responds) ---------- */
+function refuse(el,msg){nopeSnd();buzz([30,40,30]);el.classList.remove('nope');void el.offsetWidth;el.classList.add('nope');if(msg)toast(msg,'bad');}
+function result(el,msg){if(msg){refuse(el,msg);return false;}return true;}
+function tap(el,fn){el.addEventListener('click',e=>{click();buzz(10);const m=fn(e);result(el,m);});}
+function holdBtn(el,ms,fn,pre){let t0=0,raf=0;
+ const cancel=()=>{cancelAnimationFrame(raf);raf=0;el.style.setProperty('--p',0);el.classList.remove('pressed');};
+ const stepf=()=>{const p=Math.min(1,(performance.now()-t0)/ms);el.style.setProperty('--p',p);
+  if(p>=1){cancel();const m=fn();if(result(el,m)){el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),400);buzz(40);}return;}
+  if(Math.random()<.25)tone(400+p*900,.03,'sine',.03);raf=requestAnimationFrame(stepf);};
+ el.addEventListener('pointerdown',e=>{e.preventDefault();audioInit();if(pre){const m=pre();if(m){refuse(el,m);return;}}
+  try{el.setPointerCapture(e.pointerId)}catch(_){}t0=performance.now();el.classList.add('pressed');click();buzz(10);raf=requestAnimationFrame(stepf);});
+ ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>{if(raf)cancel();}));}
+function repeatBtn(el,fn){let to,iv,n=0;const stop=()=>{clearTimeout(to);clearInterval(iv);};
+ el.addEventListener('pointerdown',e=>{e.preventDefault();try{el.setPointerCapture(e.pointerId)}catch(_){}n=0;fn(n++);click();buzz(8);
+  to=setTimeout(()=>{iv=setInterval(()=>{fn(n++);tone(1300,.015,'square',.015);},70);},380);});
+ ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,stop));}
+addEventListener('contextmenu',e=>e.preventDefault());
+/* ---------- build dynamic bits ---------- */
+const sysEl=$('sys');
+C.SYS.forEach(([k,l])=>{const b=document.createElement('button');b.className='sw';b.dataset.k=k;b.innerHTML=`<span>${l}</span><span class="tog"></span>`;
+ tap(b,()=>{C.toggleSys(k);tone(C.S.sys[k]?700:300,.08,'sine',.06);});sysEl.append(b);});
+const ANN=['OVERTEMP','ENGINE OUT','LOW FUEL','STAGE EMPTY','MAX-Q','HIGH G','HULL HEAT','NO HYDRAULICS','COMMS LOST','CABIN PRESS','AP DISCONNECT','LEGS UP'];
+const annEl=$('annun');ANN.forEach(n=>{const d=document.createElement('div');d.className='an';d.textContent=n;d.dataset.n=n;annEl.append(d);});
+const tempsEl=$('temps');
+function buildTemps(){const s=C.S,lbls=C.STG[s.stage].labels;tempsEl.innerHTML='';lbls.forEach((l,i)=>{tempsEl.insertAdjacentHTML('beforeend',
+ `<div class="tcol"><b data-t="${i}">15°</b><div class="tbar" data-b="${i}"><div class="fill"></div><div class="mk" style="bottom:50%"></div><div class="mk r" style="bottom:83.3%"></div></div><span>${l}</span></div>`);});tempsEl.dataset.stage=s.stage;}
+buildTemps();
+const lb=$('lightbar');for(let i=0;i<10;i++)lb.append(document.createElement('i'));
+const warpEl=$('warp');[1,5,25,50].forEach(w=>{const b=document.createElement('button');b.className='btn sm';b.textContent=w+'×';b.dataset.w=w;
+ tap(b,()=>{const s=C.S;if(w>5&&s.launched&&!s.done&&s.alt<70000)return'Fast-forward above 5× only works in space (70 km+)';s.warp=w;});warpEl.append(b);});
+/* ---------- wire controls ---------- */
+holdBtn($('powerAll'),700,()=>{C.powerAll();SND.success();});
+tap($('preheat'),()=>C.togglePreheat());
+const guard=$('guard');
+tap($('cover'),()=>{C.setCover(!C.S.cover);tone(C.S.cover?500:250,.12,'triangle',.08);});
+tap($('arm'),()=>{if(!C.S.cover)return'Lift the safety cover first!';C.toggleArm();if(C.S.armed)SND.alarm();});
+holdBtn($('launch'),1200,()=>C.startCountdown(),()=>C.S.launched?'Already flying!':C.S.cd!==null?'Countdown running!':C.firstNoGo()?`Not ready: ${C.firstNoGo()} is NO-GO`:null);
+tap($('cdhold'),()=>C.toggleCdHold());
+holdBtn($('stage'),700,()=>C.stageSep(),()=>C.S.stage!==0?'Stage 1 is already gone!':!C.S.launched?'Can\'t separate on the pad!':null);
+holdBtn($('abort'),1200,()=>C.abort());
+holdBtn($('reset'),1000,()=>{newMission();});
+function newMission(){C.reset();logEl.innerHTML='';acked.clear();ovlShown=null;$('ovl').classList.add('hidden');buildTemps();particles.length=0;
+ C.hooks.log('EZ SPACE — NEW SL-84 HYPER SPEED MISSION ON PAD 39A. Follow the green STEP hints!','info');toast('🚀 New mission ready on the pad!','good');}
+// throttle
+const thr=$('thr');
+function thrFromEv(e){const r=thr.getBoundingClientRect();const t=1-clamp((e.clientY-r.top-25)/(r.height-50),0,1);
+ const s=C.S;if(s.ap.on&&s.ap.mode!=='SPD'||s.ap.on){C.apOff('MANUAL THROTTLE');}
+ const old=Math.round(s.throttle*20);C.setThrottle(Math.round(t*100)/100);if(Math.round(s.throttle*20)!==old)tone(600+s.throttle*800,.015,'square',.02);}
+thr.addEventListener('pointerdown',e=>{e.preventDefault();thr.setPointerCapture(e.pointerId);thr._d=true;buzz(8);thrFromEv(e);});
+thr.addEventListener('pointermove',e=>{if(thr._d)thrFromEv(e);});
+['pointerup','pointercancel'].forEach(ev=>thr.addEventListener(ev,()=>thr._d=false));
+document.querySelectorAll('[data-thr]').forEach(b=>tap(b,()=>{if(C.S.ap.on)C.apOff('MANUAL THROTTLE');C.setThrottle(+b.dataset.thr);}));
+tap($('engine'),()=>C.setEngine(!C.S.engine));
+// autopilot
+tap($('ap'),()=>C.apToggle());
+document.querySelectorAll('[data-mode]').forEach(b=>tap(b,()=>{C.apMode(b.dataset.mode);}));
+repeatBtn($('altM'),n=>{const a=C.S.ap;a.alt=Math.max(1,a.alt-(n>20?25:n>8?5:1));});
+repeatBtn($('altP'),n=>{const a=C.S.ap;a.alt=Math.min(2000,a.alt+(n>20?25:n>8?5:1));});
+repeatBtn($('spdM'),n=>{const a=C.S.ap;a.spd=Math.max(0,a.spd-(n>20?100:n>8?50:10));});
+repeatBtn($('spdP'),n=>{const a=C.S.ap;a.spd=Math.min(9000,a.spd+(n>20?100:n>8?50:10));});
+// joystick
+const joy=$('joy'),knob=joy.querySelector('.knob');
+function joyMove(e){const r=joy.getBoundingClientRect(),rad=r.width/2-40;let dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;
+ const m=Math.hypot(dx,dy);if(m>rad){dx*=rad/m;dy*=rad/m;}knob.style.setProperty('--jx',dx+'px');knob.style.setProperty('--jy',dy+'px');
+ C.S.joy={x:dx/rad,y:-dy/rad,active:true};}
+joy.addEventListener('pointerdown',e=>{e.preventDefault();joy.setPointerCapture(e.pointerId);C.manualOverride();buzz(10);click();
+ if(!C.S.sys.hyd)refuse(joy,'No hydraulic pressure! Turn on HYDRAULICS');else if(!C.S.launched)toast('Steering works once you\'re flying!','');joyMove(e);});
+joy.addEventListener('pointermove',e=>{if(C.S.joy.active)joyMove(e);});
+['pointerup','pointercancel'].forEach(ev=>joy.addEventListener(ev,()=>{C.S.joy={x:0,y:0,active:false};knob.style.setProperty('--jx','0px');knob.style.setProperty('--jy','0px');}));
+document.querySelectorAll('[data-att]').forEach(b=>tap(b,()=>{const s=C.S,a=b.dataset.att;
+ if(a==='LEVEL'){s.roll=0;C.hooks.log('ROLL LEVELED','info');return;}
+ if(s.ap.on)C.apOff('SAS MODE CHANGE');if(!s.sys.hyd)return'Attitude hold needs HYDRAULICS';s.att=a;C.hooks.log(`SAS: ${b.textContent}`,'info');}));
+// brakes
+tap($('airbrake'),()=>C.toggleAirbrake());
+tap($('gear'),()=>C.toggleGear());
+holdBtn($('chute'),600,()=>C.deployChute());
+holdBtn($('ebrake'),900,()=>{C.eBrake();});
+const rb=$('retro');
+rb.addEventListener('pointerdown',e=>{e.preventDefault();try{rb.setPointerCapture(e.pointerId)}catch(_){}C.S.retro=true;rb.classList.add('on');buzz(15);click();
+ if(!C.S.launched)toast('Retro thrusters only work in flight','');});
+['pointerup','pointercancel','lostpointercapture'].forEach(ev=>rb.addEventListener(ev,()=>{C.S.retro=false;rb.classList.remove('on');}));
+// fun
+const RADIO=['EZ SPACE CAPCOM: "SL-84, EZ Control — loud and clear!"','CAPCOM: "Looking good, SL-84. Trajectory is nominal."','FLIGHT: "All stations, we are GO."','EZ SPACE: "Godspeed, SL-84 Hyper Speed. The whole team is watching!"','CAPCOM: "Copy that. Enjoy the view up there!"'];
+tap($('radio'),()=>{if(!C.S.sys.comms)return'Radio is off — turn on COMMS';[1200,1200,900].forEach((f,i)=>tone(f,.08,'sine',.06,i*.12));C.hooks.log(RADIO[Math.floor(Math.random()*RADIO.length)],'info');});
+tap($('horn'),()=>{for(let i=0;i<4;i++)tone(i%2?520:700,.22,'sawtooth',.07,i*.22);});
+let cabinMode=0;tap($('cabinLt'),()=>{cabinMode=(cabinMode+1)%4;$('cabinLt').classList.toggle('on',cabinMode>0);$('cabinLt').textContent=['CABIN LIGHTS','CABIN: WHITE','CABIN: RED (NIGHT)','CABIN: PARTY'][cabinMode];});
+let landLt=false;tap($('landLt'),()=>{landLt=!landLt;$('landLt').classList.toggle('on',landLt);});
+tap($('camera'),()=>{tone(2000,.03,'square',.05);noise(.15,.2,4000);flashT=1;const s=C.S;C.hooks.log(`📸 PHOTO TAKEN at ${fmtAlt(s.alt)}, ${Math.hypot(s.vx,s.vy).toFixed(0)} m/s`,'info');});
+tap($('status'),()=>{const s=C.S,dv=C.deltaV();toast(`${C.phase()} · ${fmtAlt(s.alt)} · Δv left ${dv.toFixed(0)} m/s`,'');C.hooks.log(`STATUS: ${C.phase()} — ALT ${fmtAlt(s.alt)}, Δv ${dv.toFixed(0)} m/s, MAX G ${s.maxG.toFixed(1)}`,'info');});
+// header
+let acked=new Set();
+tap($('mc'),()=>{Object.entries(C.warnings()).forEach(([k,v])=>v&&acked.add(k));tone(500,.08,'sine',.06);});
+tap($('snd'),()=>{A.on=!A.on;$('snd').textContent=A.on?'SOUND ON':'SOUND OFF';});
+tap($('fs'),()=>{const d=document;if(!d.fullscreenElement)(d.documentElement.requestFullscreen||d.documentElement.webkitRequestFullscreen||(()=>{})).call(d.documentElement);else d.exitFullscreen&&d.exitFullscreen();});
+let trajMode='AUTO';tap($('trajMode'),()=>{trajMode={AUTO:'LOCAL',LOCAL:'GLOBAL',GLOBAL:'AUTO'}[trajMode];$('trajMode').textContent=trajMode;});
+let ovlShown=null;
+tap($('ovlAgain'),()=>newMission());
+tap($('ovlClose'),()=>$('ovl').classList.add('hidden'));
+/* ---------- formatting ---------- */
+function fmtAlt(m){return Math.abs(m)<10000?`${Math.round(m)} m`:`${(m/1000).toFixed(1)} km`;}
+function fmtKm(m){if(!isFinite(m))return'ESCAPE!';if(m<0)return'—';return m<1e6?`${(m/1000).toFixed(1)} km`:`${(m/1000).toFixed(0)} km`;}
+/* ---------- canvases ---------- */
+function cv(id){const el=$(id),o={el,ctx:el.getContext('2d'),w:1,h:1};const fit=()=>{const r=el.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);
+ el.width=Math.max(1,r.width*dpr);el.height=Math.max(1,r.height*dpr);o.w=r.width||1;o.h=r.height||1;o.ctx.setTransform(dpr,0,0,dpr,0,0);};
+ new ResizeObserver(fit).observe(el);fit();return o;}
+const scene=cv('scene'),adi=cv('adi'),traj=cv('traj');
+const stars=Array.from({length:220},()=>({x:Math.random(),y:Math.random(),s:Math.random()*1.6+.3,t:Math.random()*6}));
+const clouds=Array.from({length:14},()=>({x:Math.random(),y:Math.random(),w:.15+Math.random()*.25,a:2000+Math.random()*9000}));
+const logoEl=$('logoImg');const particles=[];let camY=0,camX=0,flashT=0,shake=0;
+function lerpC(a,b,t){return`rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*t)).join(',')})`;}
+function drawScene(dt){
+ const {ctx:x,w,h}=scene,s=C.S,alt=s.alt,k=clamp(alt/60000,0,1),t=performance.now()/1000;
+ const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,lerpC([70,140,215],[2,3,10],Math.pow(k,.6)));g.addColorStop(1,lerpC([170,210,240],[6,10,28],Math.pow(k,.5)));
+ x.fillStyle=g;x.fillRect(0,0,w,h);
+ shake=Math.max(0,shake-dt*2);const sh=(s.thrustFrac*(alt<20000?3:.5)+shake*10)*(Math.random()-.5);
+ x.save();x.translate(sh,sh*.6);
+ // stars
+ const sa=clamp((alt-15000)/40000,0,1);if(sa>0){x.fillStyle='#fff';stars.forEach(p=>{x.globalAlpha=sa*(.5+.5*Math.sin(t*1.5+p.t));x.fillRect(p.x*w,p.y*h,p.s,p.s);});x.globalAlpha=1;}
+ // earth curvature when high
+ if(alt>25000){const ek=clamp((alt-25000)/300000,0,1),er=w*(4-ek*2.6),ey=h+er-h*(0.12+ek*0.25);
+  const eg=x.createRadialGradient(w/2,ey,er*.9,w/2,ey,er);eg.addColorStop(0,'#0b3d7a');eg.addColorStop(.97,'#2f7fd0');eg.addColorStop(1,'#9fd8ff');
+  x.fillStyle=eg;x.beginPath();x.arc(w/2+Math.sin(s.phi*40)*20,ey,er,0,Math.PI*2);x.fill();
+  x.strokeStyle='rgba(120,200,255,.5)';x.lineWidth=6;x.beginPath();x.arc(w/2+Math.sin(s.phi*40)*20,ey,er+3,Math.PI,2*Math.PI);x.stroke();}
+ // clouds (parallax)
+ camY+=s.vy*dt*0.0006;camX+=s.vx*dt*0.0004;
+ clouds.forEach(c=>{const ca=clamp(1-Math.abs(alt-c.a)/6000,0,1)*clamp(1-alt/15000,0,1);if(ca<=0&&alt>15000)return;
+  let yy=((c.y+camY)%1+1)%1,xx=((c.x-camX)%1+1)%1;x.globalAlpha=Math.max(ca,alt<300?.6:0)*.8;x.fillStyle='#fff';
+  const cx=xx*w*1.3-w*.15,cy=yy*h,cw=c.w*w;x.beginPath();x.ellipse(cx,cy,cw/2,cw/7,0,0,Math.PI*2);x.ellipse(cx+cw*.2,cy-cw*.06,cw/3,cw/6,0,0,Math.PI*2);x.fill();});
+ x.globalAlpha=1;
+ // ground / pad
+ const pxm=h/120;const gy=h*0.78+alt*pxm;
+ if(gy<h+40){x.fillStyle='#2f5a2a';x.fillRect(-20,gy,w+40,h);x.fillStyle='#4f4f55';x.fillRect(w/2-70,gy-6,140,8);
+  // tower
+  if(!s.launched||alt<200){x.fillStyle='#8a2a1f';x.fillRect(w/2-64,gy-h*.5,10,h*.5);for(let i=0;i<10;i++){x.fillRect(w/2-64,gy-h*.5+i*h*.05,26,2);}}
+  x.fillStyle='#1d3d1a';for(let i=0;i<12;i++){const tx=(i*97+((-camX*w)%97))%w;x.beginPath();x.arc(tx,gy,14,Math.PI,0);x.fill();}}
+ // rocket
+ const cx0=w/2,cy0=h*0.55,sc=h/360;
+ drawRocket(x,cx0,cy0,sc,s,t,dt);
+ // particles
+ for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.life-=dt;if(p.life<=0){particles.splice(i,1);continue;}
+  p.x+=p.vx*dt;p.y+=p.vy*dt-s.vy*dt*pxm*(alt<3000?1:0)*.3;p.r+=p.gr*dt;
+  x.globalAlpha=Math.max(0,p.life/p.max)*p.a;x.fillStyle=p.c;x.beginPath();x.arc(p.x,p.y,p.r,0,Math.PI*2);x.fill();}
+ x.globalAlpha=1;x.restore();
+ if(s.done==='LOST'&&!s.flags._boom){s.flags._boom=1;shake=3;for(let i=0;i<160;i++){const a=Math.random()*6.3,sp=50+Math.random()*350;
+  particles.push({x:cx0,y:cy0,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:3+Math.random()*8,gr:10,life:1.5+Math.random()*2,max:3,a:1,c:['#ffb020','#ff3b3b','#fff2a0','#555'][i%4]});}}
+ if(s.launched&&s.met<4&&s.thrustFrac>0)shake=Math.max(shake,.4);
+ // cabin party / flash overlay
+ if(cabinMode===3){x.fillStyle=`hsla(${(t*120)%360},100%,60%,.10)`;x.fillRect(0,0,w,h);}
+ if(cabinMode===2){x.fillStyle='rgba(255,0,0,.08)';x.fillRect(0,0,w,h);}
+ if(flashT>0){x.fillStyle=`rgba(255,255,255,${flashT})`;x.fillRect(0,0,w,h);flashT=Math.max(0,flashT-dt*3);}
+ // hud text
+ x.fillStyle='#ffffffcc';x.font='600 12px ui-monospace,monospace';x.textAlign='left';
+ x.fillText(`ALT ${fmtAlt(alt)}   SPD ${Math.hypot(s.vx,s.vy).toFixed(0)} m/s`,10,h-12);
+ x.textAlign='right';x.fillText(C.phase(),w-10,h-12);
+ if(s.cd!==null){x.textAlign='center';x.font='900 72px ui-monospace,monospace';x.fillStyle='#ffb020';x.shadowColor='#000';x.shadowBlur=12;
+  x.fillText(Math.ceil(s.cd),w/2,h*.3);x.shadowBlur=0;if(s.cdHold){x.font='800 18px ui-monospace,monospace';x.fillText('HOLDING',w/2,h*.3+28);}}
+}
+function drawRocket(x,cx,cy,sc,s,t,dt){
+ if(s.done==='LOST')return;
+ const disp=s.pitch;x.save();x.translate(cx,cy);x.rotate((90-disp)*D2R+s.roll*D2R*0.15);
+ const W=16*sc,two=s.stage===0;
+ // flame
+ const tf=s.thrustFrac,vac=clamp(s.alt/60000,0,1);
+ const base=two?110*sc:40*sc;
+ if(tf>0){const L=(60+tf*120)*sc*(1+vac*1.2)*(0.9+Math.random()*.2),Wf=W*(1+vac*1.6);
+  const fg=x.createLinearGradient(0,base,0,base+L);fg.addColorStop(0,'#fff8e0');fg.addColorStop(.25,'#ffd050');fg.addColorStop(.6,'#ff6a20cc');fg.addColorStop(1,'#ff300000');
+  x.fillStyle=fg;x.beginPath();x.moveTo(-W*.8,base);x.quadraticCurveTo(-Wf*1.3,base+L*.45,0,base+L);x.quadraticCurveTo(Wf*1.3,base+L*.45,W*.8,base);x.fill();
+  if(s.alt<12000&&Math.random()<.8){const a=(90-disp)*D2R;particles.push({x:cx-Math.sin(a)*(base+L*.8),y:cy+Math.cos(a)*(base+L*.8),vx:(Math.random()-.5)*80,vy:(Math.random()-.2)*60,r:6*sc,gr:30*sc,life:2.5,max:2.5,a:.45,c:'#ddd'});}}
+ // stage 1
+ if(two){x.fillStyle='#e8edf2';x.fillRect(-W,0,W*2,base);x.fillStyle='#111';x.fillRect(-W,base*.15,W*2,3*sc);
+  x.fillStyle='#2a2f36';[-.6,0,.6].forEach((o,i)=>{x.fillStyle=s.engOK[i]?'#2a2f36':'#ff3b3b';x.beginPath();x.moveTo(o*W-5*sc,base);x.lineTo(o*W+5*sc,base);x.lineTo(o*W+7*sc,base+9*sc);x.lineTo(o*W-7*sc,base+9*sc);x.fill();});
+  // legs
+  x.strokeStyle='#333';x.lineWidth=3*sc;x.beginPath();
+  if(s.gear&&s.launched){x.moveTo(-W,base-20*sc);x.lineTo(-W*2.4,base+10*sc);x.moveTo(W,base-20*sc);x.lineTo(W*2.4,base+10*sc);}
+  else{x.moveTo(-W-2*sc,base-30*sc);x.lineTo(-W-2*sc,base);x.moveTo(W+2*sc,base-30*sc);x.lineTo(W+2*sc,base);}x.stroke();
+  // grid fins
+  if(s.airbrake){x.fillStyle='#555';x.fillRect(-W-12*sc,4*sc,12*sc,8*sc);x.fillRect(W,4*sc,12*sc,8*sc);}
+  x.save();x.translate(0,base*.58);x.rotate(-Math.PI/2);if(logoEl.complete&&logoEl.naturalWidth){const lw=base*.42,lh=lw*logoEl.naturalHeight/logoEl.naturalWidth;x.drawImage(logoEl,-lw/2,-lh/2,lw,Math.min(lh,W*1.8));}x.restore();}
+ else{x.fillStyle='#2a2f36';x.beginPath();x.moveTo(-6*sc,0);x.lineTo(6*sc,0);x.lineTo(10*sc,base);x.lineTo(-10*sc,base);x.fill();
+  if(s.gear){x.strokeStyle='#333';x.lineWidth=2.5*sc;x.beginPath();x.moveTo(-W,-5*sc);x.lineTo(-W*2,base);x.moveTo(W,-5*sc);x.lineTo(W*2,base);x.stroke();}
+  if(s.airbrake){x.fillStyle='#555';x.fillRect(-W-10*sc,-40*sc,10*sc,7*sc);x.fillRect(W,-40*sc,10*sc,7*sc);}}
+ // stage 2 + capsule
+ x.fillStyle='#f4f6f8';x.fillRect(-W,-60*sc,W*2,60*sc);x.fillStyle='#3fd0ff';x.fillRect(-W,-58*sc,W*2,4*sc);x.save();x.translate(0,-30*sc);x.rotate(-Math.PI/2);x.fillStyle='#1a2bd6';x.font=`900 ${9*sc}px ui-monospace,monospace`;x.textAlign='center';x.textBaseline='middle';x.fillText('SL-84',0,0);x.restore();
+ // capsule
+ const hot=clamp((s.hull-200)/900,0,1);
+ x.fillStyle=hot>0?lerpC([230,235,240],[255,120,40],hot):'#e6ebf0';
+ x.beginPath();x.moveTo(-W,-60*sc);x.lineTo(-W*.5,-92*sc);x.lineTo(W*.5,-92*sc);x.lineTo(W,-60*sc);x.fill();
+ x.fillStyle=cabinMode===3?`hsl(${(t*200)%360},100%,60%)`:cabinMode===2?'#ff4040':cabinMode===1?'#fffbe0':'#183a55';
+ x.beginPath();x.arc(0,-76*sc,4.5*sc,0,Math.PI*2);x.fill();
+ if(hot>0.2){x.strokeStyle=`rgba(255,140,40,${hot*.8})`;x.lineWidth=8*sc;x.beginPath();x.arc(0,-60*sc,W*1.8,Math.PI*1.1,Math.PI*1.9);x.stroke();}
+ // nav lights
+ if(s.sys.lights&&Math.sin(t*6)>0){x.fillStyle='#ff3030';x.beginPath();x.arc(-W,-30*sc,3*sc,0,7);x.fill();x.fillStyle='#30ff60';x.beginPath();x.arc(W,-30*sc,3*sc,0,7);x.fill();}
+ if(landLt){x.fillStyle='rgba(255,255,220,.25)';x.beginPath();x.moveTo(-W,base);x.lineTo(-W*5,base+200*sc);x.lineTo(W*5,base+200*sc);x.lineTo(W,base);x.fill();}
+ // retro puffs
+ if(s.retroOn){x.fillStyle='rgba(255,255,255,.8)';[-1,1].forEach(d=>{x.beginPath();x.ellipse(d*(W+10*sc+Math.random()*4),-70*sc,8*sc,3*sc,0,0,7);x.fill();});}
+ x.restore();
+ // parachute (always above, world-up)
+ if(s.chute==='OPEN'){x.save();x.translate(cx,cy);x.strokeStyle='#ddd';x.lineWidth=1;
+  for(let i=-3;i<=3;i++){x.beginPath();x.moveTo(0,-92*sc);x.lineTo(i*18*sc,-190*sc);x.stroke();}
+  ['#ff6a20','#fff','#ff6a20'].forEach((c,i)=>{x.fillStyle=c;x.beginPath();x.ellipse((i-1)*44*sc,-205*sc,30*sc,22*sc,0,Math.PI,0);x.fill();});x.restore();}
+}
+function drawADI(){
+ const {ctx:x,w,h}=adi,s=C.S;x.clearRect(0,0,w,h);
+ const cx=w/2,cy=h/2,rad=Math.min(w,h)*0.44;let p=s.pitch,rl=s.roll;if(p>90){p=180-p;rl+=180;}else if(p<-90){p=-180-p;rl+=180;}
+ const ppd=rad/50;x.save();x.beginPath();x.arc(cx,cy,rad,0,7);x.clip();x.translate(cx,cy);x.rotate(-rl*D2R);x.translate(0,p*ppd);
+ const k=clamp(s.alt/70000,0,1);x.fillStyle=lerpC([40,120,200],[8,12,40],k);x.fillRect(-rad*3,-rad*8,rad*6,rad*8);
+ x.fillStyle=lerpC([120,70,30],[70,40,20],k);x.fillRect(-rad*3,0,rad*6,rad*8);
+ x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.moveTo(-rad*3,0);x.lineTo(rad*3,0);x.stroke();
+ x.lineWidth=1.2;x.fillStyle='#fff';x.font='10px ui-monospace,monospace';x.textAlign='center';
+ for(let d=-90;d<=90;d+=10){if(!d)continue;const y=-d*ppd,l=d%30?rad*.18:rad*.32;x.beginPath();x.moveTo(-l,y);x.lineTo(l,y);x.stroke();if(!(d%30)){x.fillText(Math.abs(d),-l-12,y+3);x.fillText(Math.abs(d),l+12,y+3);}}
+ x.restore();
+ x.strokeStyle='#3fd0ff88';x.lineWidth=2;x.beginPath();x.arc(cx,cy,rad,0,7);x.stroke();
+ x.strokeStyle='#ffb020';x.lineWidth=4;x.beginPath();x.moveTo(cx-rad*.5,cy);x.lineTo(cx-rad*.15,cy);x.lineTo(cx,cy+rad*.1);x.lineTo(cx+rad*.15,cy);x.lineTo(cx+rad*.5,cy);x.stroke();
+ x.fillStyle='#ffb020';x.beginPath();x.arc(cx,cy,3,0,7);x.fill();
+ // roll pointer
+ x.save();x.translate(cx,cy);x.rotate(-rl*D2R);x.fillStyle='#fff';x.beginPath();x.moveTo(0,-rad+2);x.lineTo(-6,-rad+12);x.lineTo(6,-rad+12);x.fill();x.restore();
+ if(!s.sys.avionics){x.fillStyle='#000c';x.fillRect(0,0,w,h);x.fillStyle='#ff6b6b';x.font='700 13px ui-monospace,monospace';x.textAlign='center';x.fillText('AVIONICS OFF',cx,cy);}
+}
+function drawTraj(){
+ const {ctx:x,w,h}=traj,s=C.S,R=C.R;x.clearRect(0,0,w,h);
+ let mode=trajMode;if(mode==='AUTO')mode=(s.alt>70000||(isFinite(s.apo)&&s.apo>120000))?'GLOBAL':'LOCAL';
+ x.font='10px ui-monospace,monospace';x.fillStyle='#6b8196';x.textAlign='left';x.fillText(mode==='GLOBAL'?'ORBIT VIEW':'ASCENT PROFILE',8,14);
+ if(mode==='LOCAL'){
+  const pts=s.trail.concat([[s.phi,s.alt]]);let mx=10,my=5;pts.forEach(p=>{mx=Math.max(mx,p[0]*R/1000);my=Math.max(my,p[1]/1000);});mx*=1.15;my*=1.2;
+  const L=34,B=h-20,Tp=20,Rt=w-10,X=v=>L+v/mx*(Rt-L),Y=v=>B-v/my*(B-Tp);
+  x.strokeStyle='#1b2633';x.fillStyle='#4f6478';x.lineWidth=1;
+  for(let i=0;i<=4;i++){const yv=my*i/4;x.beginPath();x.moveTo(L,Y(yv));x.lineTo(Rt,Y(yv));x.stroke();x.textAlign='right';x.fillText(yv.toFixed(yv<10?1:0),L-4,Y(yv)+3);}
+  x.textAlign='center';x.fillText('downrange km →',(L+Rt)/2,h-5);
+  x.strokeStyle='#3fd0ff';x.lineWidth=2;x.beginPath();pts.forEach((p,i)=>{const px=X(p[0]*R/1000),py=Y(p[1]/1000);i?x.lineTo(px,py):x.moveTo(px,py);});x.stroke();
+  s.events.filter(e=>e.t==='sep').forEach(e=>{});
+  const px=X(s.phi*R/1000),py=Y(s.alt/1000);x.fillStyle='#ffb020';x.beginPath();x.arc(px,py,4,0,7);x.fill();
+  if(my>100){x.strokeStyle='#b77bff55';x.setLineDash([4,4]);x.beginPath();x.moveTo(L,Y(100));x.lineTo(Rt,Y(100));x.stroke();x.setLineDash([]);x.fillStyle='#b77bff';x.textAlign='left';x.fillText('KÁRMÁN LINE',L+4,Y(100)-3);}
+  return;}
+ const cx=w/2,cy=h/2;let maxr=R+Math.max(s.alt,300000,isFinite(s.apo)?Math.min(s.apo,3e6):3e6);const k=Math.min(w,h)*0.46/maxr;
+ const P=(ang,r)=>[cx+Math.sin(ang-s.phi)*r*k,cy-Math.cos(ang-s.phi)*r*k];
+ const eg=x.createRadialGradient(cx,cy-R*k*.3,R*k*.1,cx,cy,R*k);eg.addColorStop(0,'#2a7fd0');eg.addColorStop(1,'#0b2e5a');
+ x.fillStyle=eg;x.beginPath();x.arc(cx,cy,R*k,0,7);x.fill();
+ x.strokeStyle='#3fd0ff33';x.setLineDash([3,4]);x.beginPath();x.arc(cx,cy,(R+100000)*k,0,7);x.stroke();x.setLineDash([]);
+ const o=s.orb;if(o&&o.e<1&&s.launched){x.strokeStyle='#ffb020aa';x.lineWidth=1.5;x.setLineDash([5,4]);x.beginPath();let pen=false;
+  for(let i=0;i<=240;i++){const th=i/240*Math.PI*2,r=o.p/(1+o.e*Math.cos(th-o.w));if(r<R||r<=0){pen=false;continue;}const [a,b]=P(th,r);pen?x.lineTo(a,b):x.moveTo(a,b);pen=true;}
+  x.stroke();x.setLineDash([]);}
+ x.strokeStyle='#3fd0ff';x.lineWidth=2;x.beginPath();s.trail.forEach((p,i)=>{const [a,b]=P(p[0],R+p[1]);i?x.lineTo(a,b):x.moveTo(a,b);});x.stroke();
+ const [rx,ry]=P(s.phi,R+s.alt);x.fillStyle='#ffb020';x.beginPath();x.arc(rx,ry,4,0,7);x.fill();
+ x.fillStyle='#6b8196';x.textAlign='right';x.fillText('dashed = predicted orbit',w-8,h-8);
+}
+/* ---------- UI update ---------- */
+const sysBtns=[...sysEl.children];
+function setOn(el,on){el.classList.toggle('on',!!on);}
+let lastPhase='',alarmT=0;
+function updateUI(){
+ const s=C.S,st=C.STG[s.stage],v=Math.hypot(s.vx,s.vy);
+ $('clock').textContent=metStr();const ph=C.phase();$('phase').textContent=ph;
+ sysBtns.forEach(b=>setOn(b,s.sys[b.dataset.k]));$('sysCount').textContent=`${Object.values(s.sys).filter(Boolean).length}/8`;
+ if(+tempsEl.dataset.stage!==s.stage)buildTemps();
+ $('engLbl').textContent=st.eng;
+ s.temps.forEach((t,i)=>{const b=tempsEl.querySelector(`[data-b="${i}"]`),l=tempsEl.querySelector(`[data-t="${i}"]`);if(!b)return;
+  b.querySelector('.fill').style.height=clamp(t/1200*100,0,100)+'%';l.textContent=Math.round(t)+'°';b.classList.toggle('out',!s.engOK[i]);});
+ const ready=C.preheatReady(),phs=$('phStat');
+ if(s.stage===1){phs.textContent='VACUUM ENGINE — NO PREHEAT NEEDED';phs.className='status info';}
+ else if(s.engOK.some(o=>!o)){phs.textContent='ENGINE COOLING DOWN…';phs.className='status bad';}
+ else if(ready){phs.textContent='✓ ENGINES HOT — READY';phs.className='status ok';}
+ else if(s.preheat){phs.textContent=`HEATING… ${Math.round(Math.min(...s.temps)/600*100)}%`;phs.className='status warn';}
+ else{phs.textContent='ENGINES COLD';phs.className='status';}
+ setOn($('preheat'),s.preheat);$('preheat').firstChild.textContent=s.preheat?'PREHEAT ON ':'PREHEAT ENGINES';
+ $('check').innerHTML=C.checklist().map(([n,ok])=>`<li><em>${n}</em><span class="${ok?'ok':'bad'}">${ok?'GO':'NO-GO'}</span></li>`).join('');
+ guard.classList.toggle('open',s.cover);setOn($('arm'),s.armed);$('arm').classList.toggle('a',true);
+ $('arm').firstChild.textContent=s.armed?'MASTER ARM: ARMED ':'MASTER ARM: SAFE ';
+ // next step hint
+ const nx=$('next');let hint;
+ if(s.done==='LANDED')hint='🏁 LANDED! Hold NEW MISSION to fly again';
+ else if(s.done==='LOST')hint='💥 Hold NEW MISSION to rebuild';
+ else if(s.launched)hint=s.ap.on?`AUTOPILOT FLYING ▸ ${C.modeName(s.ap.mode)}`:s.peri>100000?'IN ORBIT! Try AUTOPILOT ▸ LAND to come home':'TIP ▸ AUTOPILOT ▸ ORBIT flies you to space';
+ else if(s.cd!==null)hint=s.cdHold?'COUNTDOWN HOLDING ▸ tap HOLD COUNT to resume':'HERE WE GO! 🚀';
+ else if(!['avionics','fuel','hyd','cool'].every(k=>s.sys[k]))hint='STEP 1 ▸ POWER UP SYSTEMS (avionics, pumps, hydraulics, coolant)';
+ else if(!ready)hint=s.preheat?'STEP 2 ▸ ENGINES WARMING UP… watch the bars':'STEP 2 ▸ PREHEAT ENGINES';
+ else if(!s.cover)hint='STEP 3 ▸ LIFT THE RED SAFETY COVER';
+ else if(!s.armed)hint='STEP 4 ▸ TAP MASTER ARM';
+ else hint='STEP 5 ▸ HOLD THE GREEN LAUNCH BUTTON!';
+ nx.textContent=hint;
+ const L=$('launch');L.classList.toggle('locked',!!C.firstNoGo()||s.launched||s.cd!==null);
+ L.firstChild.textContent=s.cd!==null?`T-${Math.ceil(s.cd)} `:s.launched?'LAUNCHED ':'HOLD TO LAUNCH ';
+ setOn($('cdhold'),s.cdHold);$('cdhold').textContent=s.cdHold?'RESUME COUNT':'HOLD COUNT';
+ $('stage').classList.toggle('locked',!(s.stage===0&&s.launched));
+ // readouts
+ $('rAlt').textContent=fmtAlt(s.alt);$('rVel').textContent=`${v.toFixed(0)} m/s`;
+ $('rVs').textContent=`${s.vy>=0?'▲':'▼'} ${Math.abs(s.vy).toFixed(0)}`;$('rDr').textContent=`${(s.phi*C.R/1000).toFixed(1)} km`;
+ $('rApo').textContent=s.launched?fmtKm(s.apo):'—';$('rPeri').textContent=s.launched?fmtKm(s.peri):'—';
+ $('rG').textContent=`${s.g.toFixed(1)} g`;const sos=s.alt<11000?340-0.0041*s.alt:295;$('rMach').textContent=s.alt<80000?(v/sos).toFixed(2):'—';
+ $('rQ').textContent=`${(s.q/1000).toFixed(1)} kPa`;$('rDv').textContent=`${C.deltaV().toFixed(0)} m/s`;
+ const twr=st.thrust*s.engOK.filter(Boolean).length/s.engOK.length/(s.mass*C.GM/Math.pow(C.R+s.alt,2));$('rTwr').textContent=twr.toFixed(2);
+ $('rHull').textContent=`${Math.round(s.hull)}°C`;$('rHull').style.color=s.hull>900?'#ff6b6b':s.hull>400?'#ffb020':'';
+ $('adiTxt').textContent=`PITCH ${Math.round(s.pitch)}°`;
+ // throttle
+ thr.style.setProperty('--t',s.throttle);$('thrHd').textContent=Math.round(s.throttle*100);$('thrTxt').textContent=`${Math.round(s.thrustFrac*100)}% THRUST`;
+ const eb=$('engine');setOn(eb,s.engine);eb.textContent=s.engine?'ENGINE RUNNING — TAP TO CUT':s.launched?'ENGINE OFF — TAP TO IGNITE':'ENGINE: SEQUENCER CONTROL';
+ const f1=s.stage===0?s.fuel[0]/C.STG[0].fuel:0,f2=s.fuel[1]/C.STG[1].fuel;
+ $('f1').style.width=f1*100+'%';$('f1t').textContent=s.stage===0?Math.round(f1*100)+'%':'SEPARATED';$('f2').style.width=f2*100+'%';$('f2t').textContent=Math.round(f2*100)+'%';
+ // autopilot
+ setOn($('ap'),s.ap.on);$('ap').textContent=s.ap.on?'AUTOPILOT ENGAGED':'ENGAGE AUTOPILOT';$('apLbl').textContent=s.ap.on?C.modeName(s.ap.mode):'OFF';
+ $('apStat').textContent=s.ap.on?s.ap.sub:`STANDBY — mode: ${C.modeName(s.ap.mode)}`;
+ document.querySelectorAll('[data-mode]').forEach(b=>setOn(b,s.ap.mode===b.dataset.mode));
+ $('altV').textContent=`${s.ap.alt} km`;$('spdV').textContent=`${s.ap.spd} m/s`;
+ document.querySelectorAll('[data-att]').forEach(b=>setOn(b,!s.ap.on&&s.att===b.dataset.att));$('sasLbl').textContent=s.ap.on?'AUTOPILOT':s.att;
+ // brakes
+ setOn($('airbrake'),s.airbrake);setOn($('gear'),s.gear);$('gear').querySelector('.sub').textContent=s.gear?'down & locked':'stowed';
+ setOn($('chute'),s.chute==='OPEN');$('chute').firstChild.textContent=s.chute==='OPEN'?'HOLD: CUT CHUTE ':s.chute==='CUT'?'CHUTE USED ':'HOLD: PARACHUTE ';
+ // warp
+ warpEl.querySelectorAll('button').forEach(b=>setOn(b,+b.dataset.w===s.warp));
+ // annunciators & master caution
+ const w=C.warnings();const active=Object.keys(w).filter(k=>w[k]);acked.forEach(k=>{if(!w[k])acked.delete(k);});
+ annEl.querySelectorAll('.an').forEach(d=>{const lv=w[d.dataset.n];d.className='an'+(lv===2?' l2':lv===1?' l1':'');});
+ const unacked=active.filter(k=>!acked.has(k));$('mc').classList.toggle('alarm',unacked.length>0);
+ if(unacked.some(k=>w[k]===2)&&performance.now()-alarmT>1500){alarmT=performance.now();tone(880,.12,'square',.04);tone(660,.12,'square',.04,.14);}
+ // nav light bar
+ const t=performance.now()/1000;lb.querySelectorAll('i').forEach((d,i)=>{d.style.background=s.sys.lights?(cabinMode===3?`hsl(${(t*200+i*36)%360},100%,55%)`:((Math.floor(t*4)%10)===i?'#3dff8a':'#123')):'#1a1f25';
+  d.style.boxShadow=s.sys.lights&&(cabinMode===3||(Math.floor(t*4)%10)===i)?'0 0 10px currentColor':'none';});
+ // overlay
+ if(s.done&&ovlShown!==s.done){ovlShown=s.done;const ev=s.events[s.events.length-1]||{};
+  const stats=`Max altitude: ${fmtAlt(s.maxAlt)}\nTop speed: ${s.maxV.toFixed(0)} m/s (Mach ${(s.maxV/340).toFixed(1)})\nMax G: ${s.maxG.toFixed(1)} g · Max-Q: ${(s.maxQ/1000).toFixed(1)} kPa\nMission time: ${hms(s.met||0)}`;
+  if(s.done==='LANDED'){$('ovlT').textContent='🎉 TOUCHDOWN!';$('ovlT').className='ok';$('ovlS').textContent=`Landed at ${(ev.vz||0).toFixed(1)} m/s — the SL-84 Hyper Speed has landed!\n\n${stats}`;}
+  else{$('ovlT').textContent='💥 RUD!';$('ovlT').className='bad';$('ovlS').textContent=`Rapid Unscheduled Disassembly at ${(ev.vz||0).toFixed(0)} m/s.\nTip: legs down, parachute below 15 km, or AUTOPILOT ▸ LAND.\n\n${stats}`;}
+  setTimeout(()=>$('ovl').classList.remove('hidden'),s.done==='LOST'?1500:600);}
+ if(!s.done)ovlShown=null;
+}
+/* ---------- engine rumble ---------- */
+function audioUpdate(){if(!A.rg)return;const s=C.S,c=A.ctx.currentTime;
+ const atm=clamp(1-s.alt/60000,0.08,1);const tgt=A.on?(s.thrustFrac*0.5*atm+(s.retroOn?.08:0)+Math.min(.25,s.q/200000)):0;
+ A.rg.gain.setTargetAtTime(tgt,c,.08);A.lp.frequency.setTargetAtTime(180+s.thrustFrac*350*atm+Math.min(600,s.q/80),c,.1);}
+/* ---------- main loop ---------- */
+let last=performance.now(),acc=0,uiT=1;
+function frame(now){const rdt=Math.min(.1,(now-last)/1000);last=now;const s=C.S;
+ if(s.warp>5&&s.launched&&!s.done&&s.alt<70000){s.warp=5;toast('Fast-forward slowed to 5× in the atmosphere','');}
+ acc+=rdt*s.warp;let n=0;while(acc>=C.DT&&n<800){C.step(C.DT);acc-=C.DT;n++;}if(n>=800)acc=0;
+ drawScene(rdt);drawADI();drawTraj();uiT+=rdt;if(uiT>.08){uiT=0;updateUI();}audioUpdate();requestAnimationFrame(frame);}
+C.hooks.log('EZ SPACE MISSION CONTROL — SL-84 HYPER SPEED ON PAD 39A. Welcome, Flight Director! Follow the green STEP hints.','info');
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
