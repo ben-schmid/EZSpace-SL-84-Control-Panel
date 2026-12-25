@@ -1,5 +1,5 @@
 """EZ Space - SL-84 Hyper Speed Flight Control launcher.
-Run:  python serve.py      then open http://localhost:8080
+Run:  python3 server.py     then open http://localhost:8080
 Other devices on your Wi-Fi (like a tablet) can use the LAN address it prints."""
 import http.server, socket, socketserver, os, webbrowser, threading
 PORT = 8080
@@ -14,6 +14,8 @@ def lan_ip():
         s.close()
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
+    def end_headers(self):  # always check for newer files, so a tablet never tests an old copy
+        self.send_header("Cache-Control", "no-cache"); super().end_headers()
 socketserver.TCPServer.allow_reuse_address = True
 with socketserver.ThreadingTCPServer(("0.0.0.0", PORT), Quiet) as httpd:
     ip = lan_ip()
