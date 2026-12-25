@@ -373,7 +373,9 @@
     Graphics.clearScene();
     acc = 0;
     document.querySelectorAll('.col').forEach(c => c.scrollTop = 0);
-    if (mis === 'MOONPRAC' || mis === 'RUNWAY' || mis === 'MARSPRAC') {
+    if (mis === 'ROVERMOON' || mis === 'ROVERMARS') {
+      C.hooks.log(`${C.S.rover.car.name} READY AT THE BASE. Find all 5 places!`, 'info');
+    } else if (mis === 'MOONPRAC' || mis === 'RUNWAY' || mis === 'MARSPRAC') {
       C.apToggle();
       C.hooks.log(
         mis === 'MARSPRAC'
@@ -428,6 +430,8 @@
   }));
   tap($('flag'), () => C.plantFlag());
   tap($('rock'), () => C.grabRock());
+  tap($('skip'), () => C.skipCruise());
+  tap($('rover'), () => C.toggleRover());
   tap($('refuel'), () => C.refuel());
   tap($('goMars'), () => {
     if (!C.onMoon()) return 'Land on the Moon first — the Moon base has the fuel!';
@@ -642,9 +646,15 @@
   }
 
   function hintText(s, ready) {
-    const sh = C.isShuttle(), ap = s.ap, n = C.nextSep();
+    const ap = s.ap, n = C.nextSep();
     if (s.done === 'LOST') return '💥 Hold NEW MISSION to rebuild';
     if (s.wait) return '⛽ REFUELLING ▸ watch the planets move on the map!';
+    if (s.rover) {
+      const n = Rover.next(s.rover), site = Rover.siteHere(s.rover);
+      if (site) return `🪨 ${site.name}! Stop, then tap COLLECT`;
+      if (s.rover.auto) return `SELF-DRIVING ▸ ${n.name}`;
+      return `${n.kind === 'base' ? '🏁 ALL FOUND! Drive to the BASE' : `🚙 DRIVE TO ${n.name}`} ${n.x > s.rover.x ? '▶' : '◀'} ${Math.abs(n.x - s.rover.x).toFixed(0)} m`;
+    }
     if (s.done === 'LANDED') {
       return s.body === 'MARS'
         ? (s.flag
@@ -656,9 +666,11 @@
         : '🏁 HOME SAFE! Hold NEW MISSION to fly again';
     }
     if (s.rollout) return 'BRAKE! ▸ DRAG CHUTE and hold WHEEL BRAKES';
+    if (s.padAbort) return '🪂 PAD ABORT! The capsule lands by itself on parachutes';
+    const cargo = C.V.cargo != null;
     if (s.launched) {
       if (ap.on) {
-        if (sh && ap.stage === 'ORBIT') {
+        if (cargo && ap.stage === 'ORBIT') {
           return !s.sat
             ? 'SATELLITE AWAY! ▸ AUTOPILOT ▸ COME HOME'
             : !s.bay ? 'IN ORBIT! ▸ Open the BAY DOORS'
@@ -673,7 +685,7 @@
       if (s.body !== 'EARTH') return 'TIP ▸ AUTOPILOT can land — or steer with the joystick and throttle';
       if (C.orbiter() && s.alt < 40000) return 'GLIDING ▸ joystick up to flare, legs down, land gently';
       if (s.peri > 100000) {
-        return sh
+        return cargo
           ? 'IN ORBIT! Open the BAY DOORS, or AUTOPILOT ▸ COME HOME'
           : C.V.reuse ? 'IN ORBIT! Try MOON LANDING, GO TO MARS or COME HOME'
           : 'IN ORBIT! Try AUTOPILOT ▸ MOON LANDING or COME HOME';
@@ -738,7 +750,7 @@
 
   /* checklist, arming, countdown and staging */
   function updateLaunch(f) {
-    const { s, st, ready } = f;
+    const { s, st, ready, sh } = f;
     $('check').innerHTML = C.checklist().map(([n, ok]) => `<li><em>${n}</em><span class="${ok ? 'ok' : 'bad'}">${ok ? 'GO' : 'NO-GO'}</span></li>`).join('');
     guard.classList.toggle('open', s.cover);
     setOn($('arm'), s.armed);
@@ -754,6 +766,11 @@
     sb.classList.toggle('locked', !n || !s.launched);
     setT(sb, n ? 'HOLD: DROP' : 'ALL STAGES DROPPED');
     setS(sb, n ? `${n.n} · ${C.sepsLeft()} left` : 'crew cabin only');
+    setS($('abort'), s.launched
+      ? (s.rover ? 'only for flying' : 'get the crew home safely')
+      : s.cd !== null ? 'stop the countdown'
+      : sh ? 'crew to the escape baskets'
+      : 'fire the escape system');
     setOn(
       sb,
       !!n && s.launched && !s.ap.on &&
@@ -793,6 +810,16 @@
     $('rHull').textContent = `${Math.round(s.hull)}°C`;
     $('rHull').style.color = s.hull > 1100 ? '#ff6b6b' : s.hull > 400 ? '#ffb020' : '';
     $('adiTxt').textContent = `PITCH ${Math.round(s.pitch)}°`;
+    $('lVs').textContent = s.rover ? 'SLOPE' : 'VERT SPEED';
+    if (s.rover) {
+      const r = s.rover, d = r.x - 14;
+      $('lAlt').textContent = 'DRIVEN';
+      $('rAlt').textContent = `${Math.round(r.odo)} m`;
+      $('rVel').textContent = `${Math.abs(r.v * 3.6).toFixed(0)} km/h`;
+      $('rVs').textContent = r.air > .1 ? 'JUMP!' : `${r.tilt >= 0 ? '▲' : '▼'} ${Math.abs(r.tilt * 57.3).toFixed(0)}°`;
+      $('lDr').textContent = 'FROM BASE';
+      $('rDr').textContent = `${Math.abs(d).toFixed(0)} m`;
+    }
   }
 
   /* throttle, engine and fuel */
@@ -814,6 +841,20 @@
   /* autopilot and steering modes */
   function updateAutopilot(f) {
     const { s, V, sh } = f;
+    if (s.rover) {
+      const r = s.rover;
+      setOn($('ap'), r.auto);
+      $('ap').textContent = r.auto ? 'SELF-DRIVING ON' : 'START SELF-DRIVING';
+      $('apLbl').textContent = 'ROVER';
+      $('apStat').textContent = r.auto ? r.sub : 'YOU ARE DRIVING';
+      $('sasLbl').textContent = 'STEER THE ROVER';
+      document.querySelectorAll('[data-mode]').forEach(b => {
+        setOn(b, false);
+        b.classList.add('locked');
+      });
+      document.querySelectorAll('[data-att]').forEach(b => setOn(b, false));
+      return;
+    }
     setOn($('ap'), s.ap.on);
     $('ap').textContent = s.ap.on ? 'AUTOPILOT ENGAGED' : 'ENGAGE AUTOPILOT';
     $('apLbl').textContent = s.ap.on ? C.modeName(s.ap.mode) : 'OFF';
@@ -822,11 +863,13 @@
       setOn(b, s.ap.mode === b.dataset.mode);
       b.classList.toggle(
         'locked',
-        sh && ['MOON', 'ALT', 'MARS'].includes(b.dataset.mode) ||
+        (sh && b.dataset.mode === 'ALT') || V.near && ['MOON', 'MARS'].includes(b.dataset.mode) ||
           b.dataset.mode === 'MARS' && !V.reuse && !C.onMoon()
       );
     });
-    setS($('modeMars'), sh ? 'not in a shuttle!' : V.reuse ? 'land on the red planet' : 'from the Moon base');
+    setT($('modeOrbit'), V.hop ? 'HOP TO SPACE' : 'ORBIT');
+    setS($('modeOrbit'), V.hop ? 'up and back down' : 'fly to orbit');
+    setS($('modeMars'), sh ? 'not in a shuttle!' : V.near ? 'too far for this ship' : V.reuse ? 'land on the red planet' : 'from the Moon base');
     setS(
       $('modeHome'),
       s.body !== 'EARTH' ? 'fly back to Earth' : sh ? 're-enter & glide to runway' : 're-enter & splash down'
@@ -839,15 +882,15 @@
 
   /* brakes, legs and parachute */
   function updateBrakes(f) {
-    const { s, sh, mars, noair } = f;
+    const { s, V, sh, mars, noair } = f;
     const ab = $('airbrake'), gr = $('gear'), ch = $('chute');
     setOn(ab, s.airbrake);
     setT(ab, sh ? 'SPEED BRAKE' : 'AIR BRAKES');
     setS(ab, noair ? 'no air here!' : sh ? 'split rudder' : 'grid fins');
-    setT(rb, s.rollout ? 'WHEEL BRAKES' : 'RETRO THRUST');
+    setT(rb, s.rover ? 'ROVER BRAKES' : s.rollout ? 'WHEEL BRAKES' : 'RETRO THRUST');
     setOn(gr, s.gear && C.hasLegs());
     setT(gr, sh ? 'LANDING GEAR' : 'LANDING LEGS');
-    setS(gr, !C.hasLegs() ? 'left with the lander' : s.gear ? 'down & locked' : 'stowed');
+    setS(gr, V.legs === -1 ? 'none on this ship' : !C.hasLegs() ? 'left with the lander' : s.gear ? 'down & locked' : 'stowed');
     gr.classList.toggle('locked', !C.hasLegs());
     setOn(ch, s.chute === 'OPEN');
     setT(
@@ -863,21 +906,28 @@
 
   /* flag, rocks, refuelling and payload bay */
   function updateActions(f) {
-    const { s, V, sh, moon, mars } = f;
-    $('actSL').hidden = sh;
-    $('actER').hidden = !sh;
-    $('actLbl').textContent = sh ? 'PAYLOAD BAY' : mars ? 'ON MARS' : moon ? 'MOONWALK' : 'SURFACE';
+    const { s, V, moon, mars } = f;
+    const cargo = V.cargo != null;
+    $('actSL').hidden = cargo || !!V.hop;
+    $('actER').hidden = !cargo;
+    $('actPanel').hidden = !!V.hop;
+    $('actLbl').textContent = s.rover ? s.rover.car.name : cargo ? 'PAYLOAD BAY' : mars ? 'ON MARS' : moon ? 'MOONWALK' : 'SURFACE';
     $('goMars').classList.toggle('locked', !C.onMoon());
     $('refuel').classList.toggle('locked', !C.onWorld() || !V.reuse);
     setOn($('refuel'), s.wait);
     setT($('goMars'), V.reuse ? 'GO TO MARS' : 'BOARD MARS SHIP');
+    setOn($('rover'), s.rover);
+    $('rover').classList.toggle('locked', !C.onWorld() || !!s.wait);
+    setT($('rover'), s.rover ? 'PARK ROVER' : 'DRIVE ROVER');
+    setS($('rover'), s.rover ? 'drives back to the base' : C.onWorld() ? 'explore around the base' : 'waiting on the Moon and Mars');
+    setT($('rock'), s.rover ? 'COLLECT' : 'GRAB ROCK');
     ['flag', 'rock'].forEach(k => $(k).classList.toggle('locked', !C.onWorld()));
     setOn($('flag'), s.flag);
     setS($('rock'), `${s.rocks} collected`);
     setOn($('bay'), s.bay);
     setOn($('armBot'), s.arm);
     setOn($('sat'), s.satOut);
-    $('bay').classList.toggle('locked', !C.orbiter());
+    $('bay').classList.toggle('locked', !C.cargoStage());
     $('armBot').classList.toggle('locked', !s.bay);
     $('sat').classList.toggle('locked', !s.arm && !s.satOut);
     setS($('sat'), s.satOut ? 'in orbit!' : 'ready');
@@ -922,8 +972,12 @@
   /* end-of-flight card */
   function updateFlightCard(f) {
     const { s, V, sh, moon, mars } = f;
-    if (s.done && ovlShown !== s.done + s.body) {
-      ovlShown = s.done + s.body;
+    const drove = s.roverDone && s.roverDone.body === s.body ? s.roverDone : null;
+    const atBase = s.mission === 'ROVERMOON' || s.mission === 'ROVERMARS';
+    const card = drove ? 'ROVER' + s.body : s.done + s.body;
+    if (s.done && !drove && atBase && s.met < 1) ovlShown = card; // we start on the ground: no landing card
+    if (s.done && !s.rover && ovlShown !== card) {
+      ovlShown = card;
       const ev = s.events[s.events.length - 1] || {};
       const stats = `Farthest: ${fmtAlt(s.maxAlt)}\nTop speed: ${s.maxV.toFixed(0)} m/s ${s.maxV < 12000 ? `(Mach ${(s.maxV / 340).toFixed(1)})` : 'around the Sun'}\nMax G: ${s.maxG.toFixed(1)} g · Separations: ${s.seps}\nMission time: ${hms(s.met || 0)}`;
       const T = $('ovlT');
@@ -935,6 +989,13 @@
         T.textContent = '💥 RUD!';
         T.className = 'bad';
         Z.textContent = `Rapid Unscheduled Disassembly at ${Math.hypot(ev.vz || 0, ev.vh || 0).toFixed(0)} m/s.\n${s.body !== 'EARTH' ? 'Tip: legs down, and touch down slower than 8 m/s.' : sh ? 'Tip: pull the nose up just before the runway.' : 'Tip: parachute below 15 km, or AUTOPILOT ▸ COME HOME.'}\n\n${stats}`;
+      } else if (drove) {
+        T.textContent = '🚙 ROVER MISSION COMPLETE!';
+        T.className = 'ok';
+        setT($('ovlMars'), V.reuse ? 'REFUEL & GO TO MARS' : 'BOARD THE MARS SHIP & GO!');
+        Z.textContent = `You found all ${drove.found} places and drove ${Math.round(drove.odo)} m!\n${moon ? 'The Apollo 17 crew drove 36 km on the Moon in 1972.' : 'No one has driven on Mars yet. You are the first!'}\nSamples in the box: ${s.rocks}`;
+        setT($('ovlAgain'), 'KEEP EXPLORING');
+        setT($('ovlClose'), mars ? 'REFUEL & FLY HOME' : 'FLY HOME TO EARTH');
       } else if (mars) {
         T.textContent = '🔴 MARS LANDING!';
         T.className = 'ok';
@@ -948,6 +1009,14 @@
         Z.textContent = `The ${V.short} touched down at ${(s.landV || 0).toFixed(1)} m/s.\nGo plant the EZ Space flag!\n\n${stats}`;
         setT($('ovlAgain'), 'EXPLORE THE MOON');
         setT($('ovlClose'), 'FLY HOME TO EARTH');
+      } else if (s.padAbort) {
+        T.textContent = '🪂 CREW SAFE!';
+        T.className = 'ok';
+        Z.textContent = `The escape system pulled the crew ${fmtAlt(s.maxAlt)} into the sky and the parachutes did the rest.\nThis saved two cosmonauts for real in 1983, when their Soyuz rocket caught fire on the pad!\n\nMax G: ${s.maxG.toFixed(1)} g`;
+      } else if (V.hop && s.maxAlt > 100000) {
+        T.textContent = '✨ YOU TOUCHED SPACE!';
+        T.className = 'ok';
+        Z.textContent = `${fmtAlt(s.maxAlt)} high, past the edge of space at 100 km, and safely home!\nAlan Shepard made a hop like this in 1961.\n\n${stats}`;
       } else {
         T.textContent = sh ? '🛬 WHEELS STOP!' : '🌊 SPLASHDOWN!';
         T.className = 'ok';
@@ -966,6 +1035,11 @@
       s, V: C.V, st: C.stg(), sh: C.isShuttle(), v: Math.hypot(s.vx, s.vy), moon, mars, sun,
       noair: moon || sun, ready: C.preheatReady()
     };
+    document.body.classList.toggle('driving', !!s.rover);
+    const to = sun ? s.ap.to : s.ap.mode === 'HOME' || moon && s.vy > 0 ? 'EARTH' : s.ap.mode;
+    $('skip').hidden = !C.cruising();
+    setOn($('skip'), s.quick);
+    setT($('skip'), s.quick ? 'SKIPPING… ▶▶' : `SKIP TO ${{ EARTH: 'EARTH', MARS: 'MARS', MOON: 'THE MOON' }[to] || 'ARRIVAL'} ▶▶`);
     updateHeader(f);
     updatePreheat(f);
     updateLaunch(f);
@@ -984,13 +1058,17 @@
     SL84: [
       ['ORBIT', '🌍 FLY TO ORBIT', 'then splash down in the ocean'],
       ['MOON', '🌙 LAND ON THE MOON', 'fly there, plant the flag, come home'],
-      ['MOONPRAC', '🎯 MOON LANDING PRACTICE', 'start just above the Moon']
+      ['MOONPRAC', '🎯 MOON LANDING PRACTICE', 'start just above the Moon'],
+      ['ROVERMOON', '🚙 DRIVE THE MOON ROVER', 'find 5 places around the base']
     ],
     XM90: [
       ['MARS', '🔴 FLY TO MARS', 'straight there, 8 months in space'],
       ['TOUR', '🌙 MOON, THEN 🔴 MARS', 'refuel at the Moon base on the way'],
-      ['MARSPRAC', '🎯 MARS LANDING PRACTICE', 'seven minutes of terror!']
+      ['MARSPRAC', '🎯 MARS LANDING PRACTICE', 'seven minutes of terror!'],
+      ['ROVERMARS', '🚙 DRIVE THE MARS ROVER', 'find ice, a meteorite and more']
     ],
+    SL47: [['ORBIT', '🛰️ SATELLITE MISSION', 'launch, release it, splash down']],
+    SH12: [['HOP', '✨ HOP TO SPACE', '100 km up, float, parachute home']],
     ER47: [
       ['ORBIT', '🛰️ SATELLITE MISSION', 'launch, release it, glide home'],
       ['RUNWAY', '🛬 RUNWAY LANDING PRACTICE', 'start in the glide']

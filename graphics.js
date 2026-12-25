@@ -60,6 +60,10 @@ const Graphics = (() => {
   let satT = 0;
   let parkSL = false;
   let shipY = null;
+  let padSeen = false; // the pad abort has started on screen
+  let basketT = -1; // seconds since the crew jumped into the escape baskets
+  let lastLes = 0;
+  let camR = null; // rover camera, metres
 
   /* the ship and mission changed: forget everything that was on screen */
   function clearScene() {
@@ -72,6 +76,10 @@ const Graphics = (() => {
     flip = 1;
     shake = 0;
     satT = 0;
+    padSeen = false;
+    basketT = -1;
+    lastLes = 0;
+    camR = null;
   }
 
   function lerpC(a, b, t) { return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`; }
@@ -365,6 +373,60 @@ const Graphics = (() => {
       }
     }
   };
+  /* the satellite rocket's cargo module: doors, satellite and robot arm */
+  PART.CM = (x, s, t, fl) => {
+    poly(x, '#d5dbe2', [[-12, 0], [12, 0], [15, 5], [-15, 5]]);
+    tube(x, 15, 5, 31);
+    box(x, '#3fd0ff', -15, 33, 30, 2);
+    if (s.bay) {
+      box(x, '#20262d', -9, 8, 18, 22);
+      poly(x, '#e8ecf0', [[-15, 8], [-24, 5], [-24, 27], [-15, 30]]);
+      poly(x, '#e8ecf0', [[15, 8], [24, 5], [24, 27], [15, 30]]);
+      if (s.sat && !s.arm) SATD(x, 0, 19, .5, Math.PI / 2);
+      if (s.arm) {
+        x.strokeStyle = '#f4f6f8';
+        x.lineWidth = 1.8;
+        x.beginPath();
+        x.moveTo(-6, 26);
+        x.lineTo(-22, 10);
+        x.lineTo(-34, 18);
+        x.stroke();
+        if (s.sat) SATD(x, -38, 18, .7, 0);
+      }
+    } else {
+      label(x, 'SL-47', 19, 8, 0, fl);
+    }
+    [-6, 6].forEach(o => bell(x, '#444', o, 36, 2.6, 6));
+    if (s.stage < 2) box(x, '#2a2f36', -15, 36, 30, 10);
+  };
+  /* the suborbital rocket: booster and round capsule with big windows */
+  PART.H0 = (x, s, t, fl) => {
+    tube(x, 11, 0, 82);
+    box(x, '#111', -11, 0, 22, 4);
+    [-1, 1].forEach(d => {
+      poly(x, '#cc0030', [[d * 11, 8], [d * 17, 11], [d * 17, 15], [d * 11, 15]]);
+      poly(x, '#1a2bd6', [[d * 11, 64], [d * 18, 82], [d * 11, 82]]);
+    });
+    label(x, 'SH-12', 24, 9, 0, fl);
+    decal(x, 53, 30, 18, fl);
+    bell(x, s.engOK && s.engOK[0] === false ? '#ff3b3b' : '#33383f', 0, 82, 4, 8);
+  };
+  PART.HC = (x, s, t) => {
+    const hot = clamp(((s.hull || 0) - 200) / 900, 0, 1);
+    x.fillStyle = hot > 0 ? lerpC([236, 240, 244], [255, 120, 40], hot) : '#ecf0f4';
+    x.beginPath();
+    x.moveTo(-11, 22);
+    x.quadraticCurveTo(-10, 1, 0, 0);
+    x.quadraticCurveTo(10, 1, 11, 22);
+    x.fill();
+    [-5, 4].forEach(X => {
+      x.fillStyle = cabinCol(t);
+      x.beginPath();
+      x.ellipse(X, 12, 2.6, 4.5, 0, 0, TAU);
+      x.fill();
+    });
+    box(x, '#5b3a22', -10, 22, 20, 3);
+  };
   /* the Mars rocket, bottom stage to top */
   PART.X0 = (x, s, t, fl) => {
     tube(x, 19, 0, 92);
@@ -482,7 +544,15 @@ const Graphics = (() => {
       x.stroke();
     }
   };
-  const pkey = (V, st) => V.id === 'XM90' ? (st === 4 ? 5 : 'X' + st) : st;
+  /* how each rocket looks, by stage number: the piece, then flame width, flame length and blue flame or not.
+     side: half the ship's width, for the lights */
+  const LOOK = {
+    SL84: { part: [0, 1, 2, 3, 4, 5], w: [15, 12, 5, 4, 3.5], len: [130, 70, 55, 36, 26], blue: [0, 1, 1, 1, 1], side: 13 },
+    XM90: { part: ['X0', 'X1', 'X2', 'X3', 5], w: [17, 12, 7, 8], len: [150, 70, 70, 60], blue: [0, 1, 1, 1], side: 15 },
+    SL47: { part: [0, 1, 'CM', 5], w: [15, 12, 7], len: [130, 70, 34], blue: [0, 1, 1], side: 14 },
+    SH12: { part: ['H0', 'HC'], w: [6], len: [80], blue: [1], side: 10 }
+  };
+  const pkey = (V, st) => LOOK[V.id] ? LOOK[V.id].part[st] : st;
 
   /* ---------- bases ---------- */
   function drawBase(x, w, gy, s, t, mars) {
@@ -575,7 +645,8 @@ const Graphics = (() => {
   }
 
   const HT = {
-    X0: 99, X1: 39, X2: 36, X3: 51, TOWER: 26, 5: 26, 4: 18, 3: 19, SHROUD: 40, 2: 38, 1: 53, 0: 86
+    X0: 99, X1: 39, X2: 36, X3: 51, TOWER: 26, 5: 26, 4: 18, 3: 19, SHROUD: 40, 2: 38, 1: 53, 0: 86,
+    CM: 46, H0: 90, HC: 25
   };
 
   function layout(s, V) { // [part, x, y] with y from the top of the ship
@@ -596,14 +667,13 @@ const Graphics = (() => {
       p.push([k, 0, y]);
       y += HT[k];
     };
-    if (V.id === 'XM90') {
-      add(5);
-      for (let i = 3; i >= 0; i--) {
-        if (s.stage <= i) add('X' + i);
-      }
+    if (s.tower) add('TOWER');
+    if (V.id !== 'SL84') { // top to bottom, without the pieces already dropped
+      const part = LOOK[V.id].part;
+      for (let i = part.length - 1; i >= s.stage; i--) add(part[i]);
+      if (s.boost.on) p.unshift(['LB', -25.5, y - 100], ['LB', 25.5, y - 100]);
       return { h: y, p };
     }
-    if (s.tower) add('TOWER');
     add(5);
     if (s.stage < 3) {
       add('SHROUD');
@@ -618,8 +688,6 @@ const Graphics = (() => {
     return { h: y, p };
   }
 
-  const VAC_BLUE = { XM90: [0, 1, 1, 1, 1], SL84: [0, 1, 1, 1, 1, 1], ER47: [1, 0] };
-
   function drawShip(x, s, V, t, fl) { // origin at the ship's middle, nose up
     const L = layout(s, V);
     const top = -L.h / 2;
@@ -631,13 +699,12 @@ const Graphics = (() => {
     x.save();
     x.translate(0, top);
     if (V.id !== 'ER47') {
-      const XM = V.id === 'XM90';
+      const K = LOOK[V.id];
       if (tf > 0) {
-        const w = (XM ? [17, 12, 7, 8] : [15, 12, 5, 4, 3.5])[s.stage] || 0;
-        const len = (XM ? [150, 70, 70, 60] : [130, 70, 55, 36, 26])[s.stage] || 0;
+        const w = K.w[s.stage] || 0, len = K.len[s.stage] || 0;
         if (w) {
           flame(
-            x, 0, L.h - 1, w, (len * .4 + len * .6 * tf) * (1 + vac * .6), vac * .7, VAC_BLUE[V.id][s.stage]
+            x, 0, L.h - 1, w, (len * .4 + len * .6 * tf) * (1 + vac * .6), vac * .7, K.blue[s.stage]
           );
         }
       }
@@ -666,8 +733,9 @@ const Graphics = (() => {
       }
     }
     if (s.sys.lights && Math.sin(t * 6) > 0) {
-      dot(x, '#ff3030', V.id === 'ER47' ? -10 : V.id === 'XM90' ? -15 : s.stage > 2 ? -7 : -13, L.h * .45, 2);
-      dot(x, '#30ff60', V.id === 'ER47' ? 8 : V.id === 'XM90' ? 15 : s.stage > 2 ? 7 : 13, L.h * .45, 2);
+      const K = LOOK[V.id], side = !K ? 9 : V.id === 'SL84' && s.stage > 2 ? 7 : K.side;
+      dot(x, '#ff3030', K ? -side : -10, L.h * .45, 2);
+      dot(x, '#30ff60', K ? side : 8, L.h * .45, 2);
     }
     if (s.retroOn) {
       x.fillStyle = 'rgba(255,255,255,.8)';
@@ -681,8 +749,15 @@ const Graphics = (() => {
       dot(x, 'rgba(255,255,255,.8)', (s.rcs.x > 0 ? -1 : 1) * (16 + Math.random() * 4), L.h * .3, 4);
     }
     if (s.les > 0) {
-      flame(x, -4, 16, 3, 60, .3);
-      flame(x, 4, 16, 3, 60, .3);
+      const top = V.tower ? -12 : 16; // the escape tower fires above the capsule, the XM-90 and SH-12 from its sides
+      if (V.tower) {
+        x.save();
+        x.translate(0, -26);
+        PART.TOWER(x);
+        x.restore();
+      }
+      flame(x, -5, top, 3, 60, .3);
+      flame(x, 5, top, 3, 60, .3);
     }
     if (V.id !== 'ER47' && s.stage === V.stages.length - 1 && s.hull > 300) {
       x.strokeStyle = `rgba(255,150,50,${clamp((s.hull - 300) / 700, 0, .9)})`;
@@ -813,6 +888,10 @@ const Graphics = (() => {
     const flat = orb && (s.rollout || s.done || alt < 1500);
     const off = (flat ? 18 : L.h / 2 + (s.stage === 3 && s.gear && !sh ? (V.reuse ? 7 : 5) : 0)) * sc;
     const cx0 = w / 2;
+    if (s.padAbort && !padSeen) { // the capsule leaves from the top of the rocket, wherever that is on screen
+      padSeen = true;
+      shipY = h * .84 - off - alt * h / 120;
+    }
     const cy0 = s.launched && !(s.done || s.rollout) ? h * .5 : Math.min(h * .5, h * .84 - off);
     const pxm = h / 120;
     if (shipY == null || !s.launched) shipY = cy0;
@@ -896,6 +975,7 @@ const Graphics = (() => {
 
   /* launch pad, runway, ocean, Moon or Mars surface */
   function drawGround(f) {
+    if (f.s.padAbort) return drawPadAbort(f);
     const { x, w, h, s, t, alt, mars, sun, land, sh, cap, gy, pxm } = f;
     if (sun || gy >= h + 60) return;
     const sx = ((s.phi * C.body().R * pxm) % 4000);
@@ -929,9 +1009,7 @@ const Graphics = (() => {
       } else if (!cap || !s.launched) {
         box(x, '#4f4f55', w / 2 - 80, gy - 1, 160, 9);
         if (!s.launched || alt < 200) {
-          const X = w / 2 - (sh ? 84 : 62);
-          box(x, '#8a2a1f', X, gy - h * .72, 9, h * .72);
-          for (let i = 0; i < 14; i++) box(x, '#8a2a1f', X, gy - h * .72 + i * h * .05, 22, 2);
+          padTower(x, w / 2 - (sh ? 84 : 62), gy, h);
         }
       } else if (cap) {
         box(x, '#1c5c96', -20, gy - 2, w + 40, h);
@@ -954,11 +1032,285 @@ const Graphics = (() => {
     }
   }
 
+  /* pad abort: the rocket still stands on the pad while the capsule flies out over the sea */
+  function drawPadAbort(f) {
+    const { x, w, h, s, V, t, gy, pxm } = f;
+    if (gy >= h * 1.8) return;
+    const X = w / 2 - s.phi * C.body().R * pxm, coast = X + 55 * pxm;
+    box(x, '#1c5c96', -20, gy - 2, w + 40, h);
+    x.fillStyle = '#ffffff55';
+    for (let i = 0; i < 9; i++) x.fillRect((i * 97 + Math.sin(t + i) * 8) % w, gy + 6 + i * 7 % 40, 34, 2);
+    if (coast > -20) {
+      box(x, '#2f5a2a', -20, gy, coast, h);
+      poly(x, '#d9c48f', [[coast - 26, gy - 2], [coast, gy - 2], [coast + 20, gy + 12], [coast - 26, h + gy]]);
+    }
+    if (X < -200) return;
+    box(x, '#4f4f55', X - 80, gy - 1, 160, 9);
+    padTower(x, X - 62, gy, h);
+    const full = { stage: 0, boost: { on: !!V.boost }, tower: false, engOK: [], sys: {}, hull: 15 };
+    const L = layout(full, V), k = (h / 360) * Math.min(2.7, 275 / L.h);
+    x.save();
+    x.translate(X, gy - L.h * k);
+    x.scale(k, k);
+    L.p.forEach(([p, px, py]) => {
+      if (p === pkey(V, V.stages.length - 1)) return;
+      x.save();
+      x.translate(px, py);
+      PART[p](x, full, t, 1);
+      x.restore();
+    });
+    x.restore();
+  }
+
+  function padTower(x, X, gy, h) {
+    box(x, '#8a2a1f', X, gy - h * .72, 9, h * .72);
+    for (let i = 0; i < 14; i++) box(x, '#8a2a1f', X, gy - h * .72 + i * h * .05, 22, 2);
+  }
+
+  /* the Shuttle crew slides from the launch tower to a bunker in baskets on a wire */
+  function drawBaskets(f, dt) {
+    const { x, w, h, s, gy } = f;
+    if (basketT < 0 || s.launched) return;
+    basketT += dt;
+    if (basketT > 14) {
+      basketT = -1;
+      return;
+    }
+    const x0 = w / 2 - 84, y0 = gy - h * .6, x1 = Math.max(26, w * .05), y1 = gy - 8;
+    x.strokeStyle = '#d5dbe2';
+    x.lineWidth = 1.5;
+    x.beginPath();
+    x.moveTo(x0, y0);
+    x.lineTo(x1, y1);
+    x.stroke();
+    box(x, '#7d8690', x1 - 22, gy - 16, 26, 16);
+    [0, 1.1].forEach(wait => {
+      const k = clamp((basketT - wait) / 4, 0, 1), q = k * k, X = x0 + (x1 - x0) * q + wait * 12 * k, Y = y0 + (y1 - y0) * q;
+      box(x, '#e8a13a', X - 8, Y, 16, 10);
+      if (k < 1) [-4, 3].forEach(d => dot(x, '#ff6a20', X + d, Y - 3, 3.4));
+    });
+    if (basketT > 5.5) astronaut(x, x1 + 34, gy, performance.now() / 1000, 0);
+  }
+
+  /* ---------- driving the rover ---------- */
+  /* origin on the ground between the wheels, in metres */
+  function roverCar(x, r, t, face) {
+    const mars = r.world === 'MARS', R = r.car.wheel, spin = r.wheel;
+    const wheel = X => {
+      dot(x, '#2b2f35', X, -R, R);
+      dot(x, '#aab3bc', X, -R, R * .7);
+      x.strokeStyle = '#4a5159';
+      x.lineWidth = .06;
+      for (let i = 0; i < 3; i++) {
+        const a = spin + i * Math.PI / 3;
+        x.beginPath();
+        x.moveTo(X - Math.cos(a) * R * .7, -R - Math.sin(a) * R * .7);
+        x.lineTo(X + Math.cos(a) * R * .7, -R + Math.sin(a) * R * .7);
+        x.stroke();
+      }
+    };
+    x.save();
+    x.scale(face, 1);
+    if (mars) { // a cabin on six wheels
+      x.fillStyle = '#eef1f4';
+      x.beginPath();
+      x.roundRect(-2.4, -2.9, 4.7, 1.9, .5);
+      x.fill();
+      box(x, '#c8321e', -2.4, -1.75, 4.7, .16);
+      poly(x, '#7fd0ff', [[1.1, -2.65], [2, -2.55], [2.25, -1.9], [1.1, -1.9]]);
+      [-1.5, -.4].forEach(X => dot(x, view.cabin ? '#fffbe0' : '#274b66', X, -2.25, .27));
+      box(x, '#2347a8', -2.1, -3.08, 2.6, .12);
+      box(x, '#3a3f46', -2.5, -1.05, 5, .22);
+      [-1.9, 0, 1.9].forEach(wheel);
+    } else { // open rover with two seats, like Apollo
+      box(x, '#c9ced6', -1.5, -.75, 3, .14);
+      box(x, '#d9a43a', .95, -1, .55, .28);
+      x.strokeStyle = '#d5dbe2';
+      x.lineWidth = .06;
+      x.beginPath();
+      x.moveTo(1.3, -1);
+      x.lineTo(1.3, -2.3);
+      x.moveTo(-1.35, -.75);
+      x.lineTo(-1.35, -1.5);
+      x.stroke();
+      x.strokeStyle = '#e8b64a';
+      x.lineWidth = .1;
+      x.beginPath();
+      x.arc(1.55, -2.45, .42, 2.2, 4.6);
+      x.stroke();
+      [-.45, .25].forEach((X, i) => { // the crew
+        box(x, '#6d7680', X - .3, -1.35, .1, .65);
+        box(x, i ? '#fff' : '#e4e8ec', X - .22, -1.5, .48, .75);
+        box(x, '#fff', X + .1, -.92, .5, .2);
+        dot(x, '#fff', X + .02, -1.72, .26);
+        dot(x, '#d9a43a', X + .1, -1.72, .17);
+      });
+      [-1.15, 1.15].forEach(X => {
+        poly(x, '#e8803a', [[X - .5, -.75], [X + .5, -.75], [X + .4, -.95], [X - .4, -.95]]);
+        wheel(X);
+      });
+    }
+    if (view.landLights) {
+      poly(x, 'rgba(255,255,210,.22)', [[mars ? 2.3 : 1.5, -1.1], [11, -2.6], [11, .6]]);
+    }
+    x.restore();
+  }
+
+  function drawSite(x, X, Y, k, site, found, t) {
+    x.save();
+    x.translate(X, Y);
+    if (found) x.globalAlpha = .55;
+    if (site.kind === 'rock') {
+      poly(x, site.color, [[-1 * k, 0], [-.8 * k, -.7 * k], [-.1 * k, -1.1 * k], [.7 * k, -.8 * k], [1.05 * k, 0]]);
+      poly(x, 'rgba(255,255,255,.18)', [[-.8 * k, -.7 * k], [-.1 * k, -1.1 * k], [.1 * k, -.5 * k], [-.5 * k, -.3 * k]]);
+    } else if (site.kind === 'soil' || site.kind === 'ice') {
+      x.fillStyle = site.color;
+      x.beginPath();
+      x.ellipse(0, 0, 1.8 * k, .3 * k, 0, 0, TAU);
+      x.fill();
+      for (let i = 0; i < 6; i++) dot(x, site.color, (i - 2.5) * .5 * k, -.1 * k, (.12 + i % 3 * .06) * k);
+      if (site.kind === 'ice') dot(x, '#fff', Math.sin(t * 2) * k, -.15 * k, .09 * k);
+    } else if (site.kind === 'mirror') {
+      box(x, '#aab3bc', -.1 * k, -.6 * k, .2 * k, .6 * k);
+      poly(x, site.color, [[-.7 * k, -.55 * k], [.5 * k, -1.2 * k], [.65 * k, -.95 * k], [-.55 * k, -.3 * k]]);
+      if (found) {
+        x.strokeStyle = `rgba(80,255,120,${.35 + .3 * Math.sin(t * 5)})`;
+        x.lineWidth = 2;
+        x.beginPath();
+        x.moveTo(0, -.8 * k);
+        x.lineTo(-6 * k, -30 * k);
+        x.stroke();
+      }
+    } else { // an old robot rover, covered in dust
+      box(x, site.color, -.8 * k, -.75 * k, 1.6 * k, .3 * k);
+      box(x, '#38496b', -1 * k, -.85 * k, 2 * k, .1 * k);
+      box(x, '#c9ced6', .5 * k, -1.6 * k, .1 * k, .8 * k);
+      box(x, '#eee', .3 * k, -1.75 * k, .5 * k, .22 * k);
+      [-.7, 0, .7].forEach(q => dot(x, '#4a4038', q * k, -.2 * k, .22 * k));
+    }
+    x.globalAlpha = 1;
+    x.textAlign = 'center';
+    x.font = '800 12px ui-monospace,monospace';
+    x.fillStyle = found ? '#3dff8a' : '#ffd050';
+    x.shadowColor = '#000';
+    x.shadowBlur = 5;
+    if (found) {
+      x.fillText('✓', 0, -2 * k);
+    } else {
+      x.fillText(site.name, 0, -3.9 * k);
+      x.fillText('▼', 0, -3.3 * k + Math.sin(t * 4) * 3);
+    }
+    x.shadowBlur = 0;
+    x.restore();
+  }
+
+  function drawRoverScene(f, dt) {
+    const { x, w, h, s, V, t, mars } = f, r = s.rover;
+    const k = h / 15; // pixels per metre
+    const ground = X => Rover.ground(r.world, X);
+    if (!camR) camR = { x: r.x, y: ground(r.x) };
+    camR.x += (r.x + r.v * 1.1 - camR.x) * Math.min(1, dt * 2.5);
+    camR.y += (ground(camR.x) - camR.y) * Math.min(1, dt * 2.5);
+    const px = X => w / 2 + (X - camR.x) * k, py = Y => h * .68 - (Y - camR.y) * k;
+    /* far hills move slowly */
+    [[.08, .30, mars ? '#b5674a' : '#5d5e63'], [.2, .17, mars ? '#9c4e30' : '#737479']].forEach(([par, top, c], i) => {
+      x.fillStyle = c;
+      x.beginPath();
+      x.moveTo(-10, h);
+      for (let X = -10; X <= w + 12; X += 12) {
+        const u = X / w * 6 + camR.x * par * k / w * 6;
+        x.lineTo(X, h * .68 - h * top * (.45 + .3 * Math.sin(u * 1.1 + i * 2) + .22 * Math.sin(u * 2.7 + i)));
+      }
+      x.lineTo(w + 10, h);
+      x.fill();
+    });
+    const lander = px(0), gy = py(0);
+    x.fillStyle = mars ? '#a65231' : '#96979b';
+    x.beginPath();
+    x.moveTo(-10, h + 10);
+    for (let X = -10; X <= w + 6; X += 5) x.lineTo(X, py(ground(camR.x + (X - w / 2) / k)));
+    x.lineTo(w + 10, h + 10);
+    x.fill();
+    /* wheel tracks */
+    x.strokeStyle = mars ? '#7a3419' : '#66676b';
+    x.lineWidth = 3;
+    x.beginPath();
+    for (let X = Math.max(0, px(r.min)), first = 1; X <= Math.min(w, px(r.max)); X += 5) {
+      const Y = py(ground(camR.x + (X - w / 2) / k)) + 2;
+      if (first) x.moveTo(X, Y);
+      else x.lineTo(X, Y);
+      first = 0;
+    }
+    x.stroke();
+    /* pebbles stay where they are */
+    const i0 = Math.floor((camR.x - w / 2 / k) / 1.7), i1 = Math.ceil((camR.x + w / 2 / k) / 1.7);
+    for (let i = i0; i <= i1; i++) {
+      const q = Math.abs(Math.sin(i * 12.9898) * 43758.5) % 1, X = i * 1.7 + q;
+      dot(x, mars ? (i % 2 ? '#8a3f22' : '#c06a42') : i % 2 ? '#77787c' : '#b3b4b8', px(X), py(ground(X)) + 6 + q * h * .2, 2 + q * 5);
+    }
+    /* the base and the ship we came in */
+    if (lander > -w && lander < w * 2) {
+      x.save();
+      x.translate(px(-20) - w * .03, 0);
+      drawBase(x, w, gy, s, t, mars);
+      x.restore();
+      const L = layout(s, V), z = (V.reuse ? 10 : 7.5) * k / L.h;
+      x.save();
+      x.translate(lander, gy - (L.h / 2 + (V.reuse ? 7 : 5)) * z);
+      x.scale(z, z);
+      drawShip(x, s, V, t, 1);
+      x.restore();
+      if (s.flag) {
+        box(x, '#ddd', px(7), gy - 60, 2.5, 60);
+        if (logoEl.naturalWidth) x.drawImage(logoEl, px(7) + 3, gy - 60, 50, 32);
+      }
+    }
+    Rover.SITES[r.world].forEach(q => {
+      const X = px(q.x);
+      if (X > -120 && X < w + 120) drawSite(x, X, py(ground(q.x)), k, q, r.found.includes(q.name), t);
+    });
+    /* the rover and its dust */
+    const X = px(r.x), Y = py(r.y);
+    if (Math.abs(r.v) > .8 && !r.air) {
+      particles.push({
+        x: X - Math.sign(r.v) * 1.4 * k, y: Y - 3, vx: -r.v * k * .4 + (Math.random() - .5) * 20,
+        vy: -20 - Math.random() * 40, r: 2, gr: mars ? 12 : 4, life: .8, max: .8, a: .35, c: mars ? '#d08a62' : '#c9cacd'
+      });
+    }
+    if (Math.abs(r.v) > .1) r.face = Math.sign(r.v);
+    x.save();
+    x.translate(X, Y);
+    x.scale(k, k);
+    x.rotate(-r.tilt);
+    roverCar(x, r, t, r.face || 1);
+    x.restore();
+    /* which way to go */
+    const n = Rover.next(r), d = n.x - r.x;
+    if (Math.abs(px(n.x) - w / 2) > w * .42) {
+      const right = d > 0;
+      x.font = '900 15px ui-monospace,monospace';
+      x.textAlign = right ? 'right' : 'left';
+      x.fillStyle = '#ffd050';
+      x.shadowColor = '#000';
+      x.shadowBlur = 6;
+      x.fillText(`${right ? '' : '◀ '}${n.name} ${Math.abs(d).toFixed(0)} m${right ? ' ▶' : ''}`, right ? w - 12 : 12, h * .3);
+      x.shadowBlur = 0;
+    }
+  }
+
   /* base, parked ships, things left behind, flag and astronaut */
   function drawSurfaceThings(f) {
     const { x, w, h, s, V, t, alt, moon, mars, land, sc, gy, pxm } = f;
     if (land && gy < h + 60 && (s.done || Math.abs(s.vx) < 12)) {
       drawBase(x, w, gy, s, t, mars);
+      if (s.done) { // the rover waits beside the ship
+        const world = s.body, k = h / 24;
+        x.save();
+        x.translate(w * .73, gy + 4);
+        x.scale(k, k);
+        roverCar(x, { world, car: Rover.CARS[world], wheel: 0 }, t, 1);
+        x.restore();
+      }
       if (moon && V.id === 'SL84') parked(x, w * .9, gy, sc * .8, 'XM');
       if (moon && parkSL) parked(x, w * .9, gy, sc * .8, 'SL');
     }
@@ -989,6 +1341,8 @@ const Graphics = (() => {
     while (evIdx < s.events.length) {
       const e = s.events[evIdx++];
       if (e.t === 'board') parkSL = true;
+      if (e.t === 'basket') basketT = 0;
+      if (s.padAbort) continue; // the rocket stays on the pad
       if (e.t !== 'sep') continue;
       const a = (90 - s.pitch) * D2R;
       const dx = -Math.sin(a);
@@ -1150,7 +1504,11 @@ const Graphics = (() => {
     x.fillStyle = '#fff';
     x.font = '600 12px ui-monospace,monospace';
     x.textAlign = 'left';
-    x.fillText(
+    if (s.rover) {
+      x.fillText(
+        `SPEED ${(Math.abs(s.rover.v) * 3.6).toFixed(0)} km/h   BATTERY ${Math.round(Rover.battery(s.rover) * 100)}%`, 10, h - 11
+      );
+    } else x.fillText(
       `${sun ? 'FROM SUN' : 'ALT'} ${fmtAlt(alt)}   SPD ${Math.hypot(s.vx, s.vy).toFixed(0)} m/s`, 10,
       h - 11
     );
@@ -1202,11 +1560,25 @@ const Graphics = (() => {
     x.save();
     x.translate(jig, jig * .6);
     drawSkyThings(f);
+    if (s.rover) {
+      drawRoverScene(f, dt);
+      drawParticles(x, dt);
+      x.globalAlpha = 1;
+      x.restore();
+      cabinTint(f, dt);
+      drawCaptions(f);
+      return;
+    }
     if (!sun) drawGlobe(x, w, h, s, s.body);
     drawClouds(f, dt);
     drawGround(f);
     drawSurfaceThings(f);
     spawnSeparations(f);
+    if (lastLes > 0 && s.les <= 0 && f.V.tower) { // the burnt-out escape tower lets go
+      debris.push({ k: 'TOWER', x: cx0, y: cy - 30, vx: 25, vy: -60, a: 0, vr: 1.2, sc: f.sc, life: 5, hull: 15 });
+    }
+    lastLes = s.les;
+    drawBaskets(f, dt);
     drawDebris(f, dt);
     if (s.satOut && satT < 40) {
       satT += dt;
@@ -1218,6 +1590,12 @@ const Graphics = (() => {
     x.restore();
     explode(f);
     if (s.launched && s.met < 4 && pow > 0) shake = Math.max(shake, .4);
+    cabinTint(f, dt);
+    drawCaptions(f);
+  }
+
+  /* coloured cabin lights and the camera flash */
+  function cabinTint({ x, w, h, t }, dt) {
     if (view.cabin === 3) {
       x.fillStyle = `hsla(${(t * 120) % 360},100%,60%,.10)`;
       x.fillRect(0, 0, w, h);
@@ -1231,7 +1609,6 @@ const Graphics = (() => {
       x.fillRect(0, 0, w, h);
       view.flash = Math.max(0, view.flash - dt * 3);
     }
-    drawCaptions(f);
   }
 
   function drawSolarSky(x, w, h, s, t) {
@@ -1402,9 +1779,32 @@ const Graphics = (() => {
     x.font = '10px ui-monospace,monospace';
     x.fillStyle = '#8ba0b4';
     x.textAlign = 'left';
+    if (s.rover) return drawRoverMap(x, w, h, s);
     ({ SOLAR: drawSolarMap, SYSTEM: drawMoonMap, LOCAL: drawPathMap, GLOBAL: drawOrbitMap })[mode](
       x, w, h, s, mapTrail(s, mode)
     );
+  }
+
+  /* the rover's trip from the side: hills, craters and places to find */
+  function drawRoverMap(x, w, h, s) {
+    const r = s.rover, X = m => 12 + (m + Rover.LIMIT) / (2 * Rover.LIMIT) * (w - 24);
+    const Y = m => h * .62 - Rover.ground(r.world, m) * h * .035;
+    x.strokeStyle = r.world === 'MARS' ? '#d0683c' : '#b5b6ba';
+    x.lineWidth = 1.5;
+    x.beginPath();
+    for (let m = -Rover.LIMIT; m <= Rover.LIMIT; m += 3) x.lineTo(X(m), Y(m));
+    x.stroke();
+    box(x, '#e4e7eb', X(-6), Y(0) - 7, 6, 7);
+    x.textAlign = 'center';
+    x.fillText('BASE', X(0), Y(0) + 18);
+    Rover.SITES[r.world].forEach(q => {
+      const got = r.found.includes(q.name);
+      dot(x, got ? '#3dff8a' : '#ffd050', X(q.x), Y(q.x) - 5, 4);
+    });
+    poly(x, '#3fd0ff', [[X(r.x), Y(r.x) - 10], [X(r.x) - 6, Y(r.x) - 21], [X(r.x) + 6, Y(r.x) - 21]]);
+    x.textAlign = 'left';
+    x.fillText(`ROVER MAP · ${r.found.length}/${Rover.SITES[r.world].length} FOUND`, 8, 14);
+    x.fillText(`DRIVEN ${Math.round(r.odo)} m`, 8, h - 8);
   }
 
   /* Sun, Earth and Mars */

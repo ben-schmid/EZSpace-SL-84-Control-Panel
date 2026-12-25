@@ -17,10 +17,11 @@ const Ships = (() => {
   const DM = 384.4e6; // Moon distance, m
   const WM = 2.6617e-6; // Moon orbital rate, rad/s
   const SOI = 66.1e6; // Moon sphere of influence, m
-  /* Every stage is listed bottom to top. S.stage is the one doing the work. */
+  /* Every stage is listed bottom to top. S.stage is the one doing the work.
+     glim: most g the engines may pull. legs: the last stage that has landing legs (-1: none). near: built for flights near Earth only. */
   const VEH = {
     SL84: {
-      id: 'SL84', name: 'SL-84 HYPER SPEED', short: 'SL-84', tower: 4000, glim: 4, cda: 28,
+      id: 'SL84', name: 'SL-84 HYPER SPEED', short: 'SL-84', tower: 4000, glim: 4, cda: 28, legs: 3,
       boost: { name: 'SIDE BOOSTERS', dry: 70000, fuel: 700000, thrust: 16e6, isp: 290, solid: false },
       stages: [
         {
@@ -50,7 +51,8 @@ const Ships = (() => {
       ]
     },
     ER47: {
-      id: 'ER47', name: 'ER-47 SPACE SHUTTLE', short: 'ER-47', tower: 0, glim: 3, cda: 38, wing: 250,
+      id: 'ER47', name: 'ER-47 SPACE SHUTTLE', short: 'ER-47', tower: 0, glim: 3, cda: 38, wing: 250, cargo: 1,
+      near: true,
       boost: {
         name: 'SOLID ROCKET BOOSTERS', dry: 170000, fuel: 1000000, thrust: 21e6, isp: 268, solid: true
       },
@@ -68,7 +70,7 @@ const Ships = (() => {
     /* the Mars rocket: change its name here */
     XM90: {
       id: 'XM90', name: 'XM-90 RED PIONEER', short: 'XM-90', tower: 0, pusher: true, reuse: true, glim: 4,
-      cda: 34, boost: null,
+      legs: 3, cda: 34, boost: null,
       stages: [
         {
           name: 'SUPER BOOSTER', dry: 240000, fuel: 2850000, thrust: 57e6, isp: 302, eng: 'HYPER-1 ×19',
@@ -88,6 +90,45 @@ const Ships = (() => {
         },
         {
           name: 'CREW CAPSULE', dry: 5700, fuel: 300, thrust: 0, isp: 290, eng: 'RCS THRUSTERS',
+          labels: ['RCS'], prop: 'RCS'
+        }
+      ]
+    },
+    /* the satellite rocket: change its name here. cargo is the stage with the payload bay */
+    SL47: {
+      id: 'SL47', name: 'SL-47 STAR HAULER', short: 'SL-47', tower: 4000, glim: 4, cda: 24, cargo: 2, legs: -1,
+      near: true,
+      boost: { name: 'SIDE BOOSTERS', dry: 40000, fuel: 360000, thrust: 8e6, isp: 290, solid: false },
+      stages: [
+        {
+          name: 'STAGE 1', dry: 30000, fuel: 420000, thrust: 8e6, isp: 300, eng: 'HYPER-1 ×5',
+          labels: ['E1', 'E2', 'E3', 'E4', 'E5'], prop: 'RP-1/LOX'
+        },
+        {
+          name: 'STAGE 2', dry: 12000, fuel: 110000, thrust: 1.5e6, isp: 440, eng: 'HYPER-2 ×3',
+          labels: ['E1', 'E2', 'E3'], prop: 'LH2/LOX'
+        },
+        {
+          name: 'CARGO MODULE', dry: 8000, fuel: 8000, thrust: 60e3, isp: 316, eng: 'ORBIT ENGINES ×2',
+          labels: ['OMS-L', 'OMS-R'], prop: 'OMS'
+        },
+        {
+          name: 'CREW CAPSULE', dry: 5500, fuel: 300, thrust: 0, isp: 290, eng: 'RCS THRUSTERS',
+          labels: ['RCS'], prop: 'RCS'
+        }
+      ]
+    },
+    /* the suborbital rocket: change its name here. hop is how high it goes, km */
+    SH12: {
+      id: 'SH12', name: 'SH-12 SKY HOPPER', short: 'SH-12', tower: 0, pusher: true, glim: 3, cda: 6, hop: 110,
+      legs: -1, near: true, boost: null,
+      stages: [
+        {
+          name: 'BOOSTER', dry: 14000, fuel: 22000, thrust: 6e5, isp: 390, eng: 'HOPPER ENGINE',
+          labels: ['E1'], prop: 'LH2/LOX'
+        },
+        {
+          name: 'CREW CAPSULE', dry: 3600, fuel: 100, thrust: 0, isp: 290, eng: 'RCS THRUSTERS',
           labels: ['RCS'], prop: 'RCS'
         }
       ]

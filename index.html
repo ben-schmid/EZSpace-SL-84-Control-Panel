@@ -7,13 +7,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#05070a">
 <title>EZ Space Flight Control</title>
-<link rel="icon" href="icon.png?v=2">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="icon" href="icon.png?v=3">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <div class="app">
 <header>
-  <div class="brand"><img class="logo" id="logoImg" alt="EZ Space logo" src="logo.jpg?v=2"><div>EZ SPACE<br><small id="shipName">SL-84 HYPER SPEED</small></div></div>
+  <div class="brand"><img class="logo" id="logoImg" alt="EZ Space logo" src="logo.jpg?v=3"><div>EZ SPACE<br><small id="shipName">SL-84 HYPER SPEED</small></div></div>
   <div class="clock" id="clock">T- --:--:--</div>
   <div class="phase" id="phase">PRE-FLIGHT</div>
   <div class="spacer"></div>
@@ -47,7 +47,7 @@
       <button class="btn" id="cdhold">HOLD COUNT</button>
       <button class="btn pur hold" id="stage">HOLD: DROP<span class="sub">next stage</span></button>
     </div>
-    <button class="btn red big hold" id="abort" style="width:100%;margin-top:8px">HOLD: ABORT</button>
+    <button class="btn red big hold" id="abort" style="width:100%;margin-top:8px">HOLD: ABORT<span class="sub">fire the escape system</span></button>
   </div>
   <div class="panel"><h2>MISSION LOG</h2><ul class="log" id="log"></ul></div>
 </section>
@@ -58,13 +58,14 @@
     <div class="window"><canvas id="scene"></canvas>
       <div class="wtag">EXTERNAL CAM 1</div>
       <div class="wtag rt">LIVE</div>
-      <img class="wlogo" alt="" src="logo.jpg?v=2"></div>
+      <button class="btn a" id="skip" hidden>SKIP THE CRUISE ▶▶<span class="sub">straight to the arrival</span></button>
+      <img class="wlogo" alt="" src="logo.jpg?v=3"></div>
   </div>
   <div class="panel"><h2>FLIGHT DATA</h2>
     <div class="readouts">
       <div><b id="lAlt">ALTITUDE</b><span id="rAlt">0 m</span></div>
       <div><b>SPEED</b><span id="rVel">0 m/s</span></div>
-      <div><b>VERT SPEED</b><span id="rVs">0</span></div>
+      <div><b id="lVs">VERT SPEED</b><span id="rVs">0</span></div>
       <div><b id="lDr">DOWNRANGE</b><span id="rDr">0 km</span></div>
       <div><b>APOAPSIS</b><span id="rApo">—</span></div>
       <div><b>PERIAPSIS</b><span id="rPeri">—</span></div>
@@ -103,7 +104,7 @@
     <button class="btn pur big" id="ap" style="width:100%">ENGAGE AUTOPILOT</button>
     <div class="apstat" id="apStat">STANDBY</div>
     <div class="grid2" id="apModes">
-      <button class="btn" data-mode="ASCENT">ORBIT<span class="sub">fly to orbit</span></button>
+      <button class="btn" data-mode="ASCENT" id="modeOrbit">ORBIT<span class="sub">fly to orbit</span></button>
       <button class="btn" data-mode="MOON">MOON LANDING<span class="sub">fly there & land</span></button>
       <button class="btn" data-mode="MARS" id="modeMars">GO TO MARS<span class="sub">land on the red planet</span></button>
       <button class="btn" data-mode="HOME" id="modeHome">COME HOME<span class="sub">re-enter & land</span></button>
@@ -138,12 +139,13 @@
     </div>
     <button class="btn red big hold" id="ebrake" style="width:100%;margin-top:8px">HOLD: EMERGENCY BRAKE<span class="sub">cut engine, all brakes on</span></button>
   </div>
-  <div class="panel"><h2>MISSION ACTIONS <em id="actLbl">MOONWALK</em></h2>
+  <div class="panel" id="actPanel"><h2>MISSION ACTIONS <em id="actLbl">MOONWALK</em></h2>
     <div class="grid2" id="actSL">
       <button class="btn g" id="flag">PLANT FLAG<span class="sub">Moon or Mars</span></button>
       <button class="btn" id="rock">GRAB ROCK<span class="sub">0 collected</span></button>
       <button class="btn a" id="refuel">REFUEL<span class="sub">make fuel from ice</span></button>
       <button class="btn pur" id="goMars">GO TO MARS<span class="sub">from the Moon base</span></button>
+      <button class="btn a" id="rover" style="grid-column:1/-1">DRIVE ROVER<span class="sub">waiting on the Moon and Mars</span></button>
     </div>
     <div class="grid3" id="actER" hidden>
       <button class="btn" id="bay">BAY DOORS<span class="sub">in space</span></button>
@@ -168,25 +170,28 @@
 <div class="toast" id="toast"></div>
 <!-- HANGAR -->
 <div class="ovl hidden" id="hangar"><div class="hgr">
-  <div class="hgrH"><img alt="EZ Space" src="logo.jpg?v=2"><h1>CHOOSE YOUR SHIP</h1><button class="btn sm" id="hangarX">BACK</button></div>
+  <div class="hgrH"><img alt="EZ Space" src="logo.jpg?v=3"><h1>CHOOSE YOUR SHIP</h1><button class="btn sm" id="hangarX">BACK</button></div>
   <div class="ships">
    <div class="ship" data-ship="SL84"><canvas></canvas><div class="info"><h3>SL-84 HYPER SPEED</h3><p>Giant Moon rocket. 7 separations, a lander and a crew capsule.</p><div class="mis"></div></div></div>
    <div class="ship xm" data-ship="XM90"><canvas></canvas><div class="info"><h3>XM-90 RED PIONEER</h3><p>Prototype Mars rocket with nuclear engines and a ship that can refuel and fly again.</p><div class="mis"></div></div></div>
    <div class="ship" data-ship="ER47"><canvas></canvas><div class="info"><h3>ER-47 SPACE SHUTTLE</h3><p>Solid boosters, a giant fuel tank, a cargo bay with a robot arm, and wings.</p><div class="mis"></div></div></div>
+   <div class="ship low" data-ship="SL47"><canvas></canvas><div class="info"><h3>SL-47 STAR HAULER</h3><p>Little brother of the SL-84. Carries a satellite to orbit and comes home on parachutes.</p><div class="mis"></div></div></div>
+   <div class="ship low" data-ship="SH12"><canvas></canvas><div class="info"><h3>SH-12 SKY HOPPER</h3><p>Small suborbital rocket. Up to the edge of space, float, and back home in 5 minutes.</p><div class="mis"></div></div></div>
   </div>
 </div></div>
 <!-- END OF FLIGHT CARD -->
 <div class="ovl hidden" id="ovl"><div class="ovlbox">
-  <img class="ovlLogo" alt="EZ Space" src="logo.jpg?v=2">
+  <img class="ovlLogo" alt="EZ Space" src="logo.jpg?v=3">
   <h1 id="ovlT">TOUCHDOWN</h1><p id="ovlS"></p>
   <button class="btn grn big" id="ovlAgain">FLY AGAIN</button>
   <button class="btn big mars" id="ovlMars" hidden>GO TO MARS</button>
   <button class="btn" id="ovlClose">KEEP LOOKING</button>
 </div></div>
 <!-- ?v= is the release number. When you deploy, raise every ?v= in this file, so the iPad never mixes old and new files. -->
-<script src="ships.js?v=2"></script>
-<script src="physics.js?v=2"></script>
-<script src="graphics.js?v=2"></script>
-<script src="ui.js?v=2"></script>
+<script src="ships.js?v=3"></script>
+<script src="rover.js?v=3"></script>
+<script src="physics.js?v=3"></script>
+<script src="graphics.js?v=3"></script>
+<script src="ui.js?v=3"></script>
 </body>
 </html>

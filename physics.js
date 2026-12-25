@@ -4,6 +4,7 @@
 const Core = (() => {
   'use strict';
   const data = typeof require === 'undefined' ? Ships : require('./ships.js');
+  const Drive = typeof require === 'undefined' ? Rover : require('./rover.js');
   const { G0, BODY, PL, DAY, DM, WM, SOI, VEH, SAT, SHIP_A, RETRO_F, RETRO_ISP, CHUTE_MAXG, RCS_A, SYS } = data;
   const DT = 0.02, D2R = Math.PI / 180, R2D = 180 / Math.PI, TAU = Math.PI * 2;
   const hooks = {
@@ -30,7 +31,7 @@ const Core = (() => {
       sun0: Math.random() * TAU, noMoon: false, helio: [], hpred: null, wait: null, base: null, worlds: [],
       met: null, cd: null, cdHold: false, stage: 0, fuel: V.stages.map(s => s.fuel),
       boost: { on: !!V.boost, fuel: V.boost ? V.boost.fuel : 0, lit: false }, tower: V.tower > 0,
-      sat: V.id === 'ER47',
+      sat: V.cargo != null, padAbort: false, quick: false, rover: null, trips: {}, roverDone: null,
       alt: 0, phi: 0, vx: 0, vy: 0, pitch: 90, roll: 0, throttle: 0, engine: false,
       temps: V.stages[0].labels.map(() => 15), engOK: V.stages[0].labels.map(() => true),
       sys: Object.fromEntries(SYS.map(s => [s[0], false])), preheat: false, cover: false, armed: false,
@@ -57,6 +58,7 @@ const Core = (() => {
   const capsule = () => S.stage === last() && !isShuttle();
   const marsShip = () => V.reuse && S.stage === 3;
   const orbiter = () => isShuttle() && S.stage === 1;
+  const cargoStage = () => V.cargo != null && S.stage === V.cargo;
   function log(m, c) { hooks.log(m, c || ''); }
   function sound(n, a) { hooks.sound(n, a); }
   function toast(m, c) { hooks.toast(m, c); }
@@ -201,6 +203,7 @@ const Core = (() => {
     const n = nextSep();
     if (!n) return 'Nothing left to separate!';
     if (!S.launched) return 'Can\'t separate on the launch pad!';
+    if (S.rover) return 'Park the rover first! Tap PARK ROVER.';
     if (S.done && S.body === 'EARTH') return 'Already home!';
     if (marsShip() && S.body !== 'EARTH') {
       return S.body === 'SUN' || !S.done
@@ -210,6 +213,11 @@ const Core = (() => {
     if (S.rollout) return 'Not on the runway!';
     if (n.k === 'BOOST' && V.boost.solid && S.boost.fuel > 0) {
       return 'Solid boosters can\'t be dropped while they\'re burning!';
+    }
+    if (n.k === 'STG' && V.cargo === S.stage) { // the payload bay goes with the cargo module
+      S.bay = S.arm = false;
+      if (S.sat) log('THE SATELLITE STAYS IN THE CARGO MODULE', 'warn');
+      S.sat = false;
     }
     S.seps++;
     S.events.push({ t: 'sep', k: n.k, stage: S.stage, alt: S.alt });
@@ -245,13 +253,14 @@ const Core = (() => {
 
   function abort() {
     if (!S.launched) {
-      if (S.cd === null) return 'Nothing to abort — we\'re safe on the pad.';
+      if (S.cd === null) return padAbort();
       S.cd = null;
       S.cdHold = false;
       S.armed = false;
       S.cover = false;
       S.engine = false;
       log('LAUNCH SCRUBBED — VEHICLE SAFED', 'warn');
+      toast(isShuttle() ? 'Countdown stopped! Hold ABORT again to evacuate the crew' : 'Countdown stopped! Hold ABORT again to fire the escape system', '');
       return null;
     }
     if (S.done || S.rollout) return 'Already on the ground.';
@@ -282,20 +291,46 @@ const Core = (() => {
       );
       return null;
     }
-    if (S.tower || V.pusher && S.stage < 3) {
-      S.les = 3;
-      log(
-        S.tower ? 'ABORT! ABORT! — ESCAPE TOWER FIRING!' : 'ABORT! ABORT! — ESCAPE THRUSTERS FIRING!', 'bad'
-      );
-      S.tower = false;
-      S.events.push({ t: 'les' });
-      dropToCapsule();
-      S.les = 3;
-      sound('ignite');
+    if (S.tower || V.pusher && S.stage < Math.min(3, last())) {
+      escape();
     } else {
       log('ABORT! ABORT! ABORT! — CAPSULE SEPARATING', 'bad');
       dropToCapsule();
     }
+    return null;
+  }
+
+  /* the escape tower (or the capsule's own thrusters) pulls the crew away */
+  function escape() {
+    log(S.tower ? 'ABORT! ABORT! — ESCAPE TOWER FIRING!' : 'ABORT! ABORT! — ESCAPE THRUSTERS FIRING!', 'bad');
+    S.tower = false;
+    S.events.push({ t: 'les' });
+    dropToCapsule();
+    S.les = 3;
+    sound('ignite');
+  }
+
+  /* abort while still on the pad: the capsule flies up from the top of the rocket and lands under parachutes */
+  function padAbort() {
+    S.preheat = S.armed = S.cover = false;
+    cutEngine();
+    sound('alarm');
+    if (isShuttle()) { // the real Shuttle had no escape rocket on the pad, only baskets on a wire
+      S.events.push({ t: 'basket' });
+      log('PAD EVACUATION — CREW INTO THE ESCAPE BASKETS!', 'bad');
+      log('THE BASKETS SLIDE DOWN A WIRE TO A BUNKER. CREW SAFE!', 'ok');
+      toast('The Shuttle has no escape tower. The crew slides down a wire to safety!', 'good');
+      return null;
+    }
+    apOff();
+    S.padAbort = true;
+    S.launched = true;
+    S.met = 0;
+    S.abort = true;
+    S.alt = 95; // the capsule starts at the top of the rocket
+    S.events.push({ t: 'padabort' });
+    escape();
+    toast('🚀 PAD ABORT! Hold on tight!', 'good');
     return null;
   }
 
@@ -304,6 +339,7 @@ const Core = (() => {
   }
 
   function setEngine(on) {
+    if (S.rover) return 'You\'re in the rover! Steer with the joystick.';
     if (!S.launched || S.done === 'LOST') {
       if (on) return 'Use HOLD TO LAUNCH to start the engines.';
     }
@@ -328,7 +364,10 @@ const Core = (() => {
     return null;
   }
 
-  function setThrottle(t) { S.throttle = clamp(t, 0, 1); }
+  function setThrottle(t) {
+    S.throttle = clamp(t, 0, 1);
+    if (S.rover) roverManual();
+  }
 
   function apOff(reason) {
     if (S.ap.on) {
@@ -344,6 +383,15 @@ const Core = (() => {
   }
 
   function apToggle() {
+    if (S.rover) {
+      const r = S.rover;
+      r.auto = !r.auto;
+      r.home = false;
+      S.throttle = 0;
+      log(r.auto ? 'ROVER SELF-DRIVING ON' : 'ROVER SELF-DRIVING OFF', r.auto ? 'ok' : 'warn');
+      sound(r.auto ? 'apon' : 'apdisc');
+      return null;
+    }
     if (S.ap.on) {
       apOff();
       return null;
@@ -373,16 +421,22 @@ const Core = (() => {
 
   function modeName(m) {
     return {
-      ASCENT: 'FLY TO ORBIT', MOON: 'MOON LANDING', MARS: 'GO TO MARS', HOME: 'COME HOME',
+      ASCENT: V.hop ? 'HOP TO SPACE' : 'FLY TO ORBIT', MOON: 'MOON LANDING', MARS: 'GO TO MARS', HOME: 'COME HOME',
       ALT: 'ALTITUDE HOLD', SPD: 'SPEED HOLD'
     }[m];
   }
 
   function apMode(m) {
+    if (S.rover) return 'Park the rover first! Tap PARK ROVER.';
     if (isShuttle() && m === 'MOON') {
       return 'A Space Shuttle can\'t reach the Moon — it only carries about 300 m/s of fuel in orbit, and the Moon needs over 3,000! Fly the SL-84.';
     }
     if (isShuttle() && m === 'ALT') return 'A Space Shuttle can\'t hover!';
+    if (V.hop && (m === 'MOON' || m === 'MARS')) {
+      return 'This little rocket goes about 3,600 km/h. Reaching orbit takes 28,000! Pick a bigger rocket.';
+    }
+    if (V.near && m === 'MOON') return 'This rocket is built to carry satellites to Earth orbit. Fly the SL-84 to the Moon!';
+    if (V.near && m === 'MARS' && !isShuttle()) return 'This rocket stays near Earth. Fly the XM-90 to Mars!';
     if (m === 'MOON' && S.stage > 3) return 'The Moon lander is already gone!';
     if (m === 'MOON' && (S.body === 'MARS' || S.body === 'SUN')) {
       return 'We\'re a long way past the Moon! Finish the Mars trip first.';
@@ -411,6 +465,7 @@ const Core = (() => {
 
   function manualOverride() {
     if (S.ap.on) apOff('MANUAL OVERRIDE');
+    if (S.rover) roverManual();
     S.att = 'MAN';
   }
 
@@ -442,10 +497,12 @@ const Core = (() => {
     return null;
   }
 
-  function hasLegs() { return isShuttle() || S.stage <= 3; }
+  function hasLegs() { return isShuttle() || S.stage <= V.legs; }
 
   function toggleGear() {
+    if (V.legs === -1) return 'This ship lands on parachutes, so it has no legs!';
     if (!hasLegs()) return 'The landing legs were on the lander — they\'re gone now!';
+    if (S.rover) return 'Park the rover before you touch the ship\'s legs!';
     S.gear = !S.gear;
     log(
       isShuttle()
@@ -467,6 +524,14 @@ const Core = (() => {
   }
 
   function eBrake() {
+    if (S.rover) {
+      roverManual();
+      S.throttle = 0;
+      S.ebrake = 2;
+      log('ROVER EMERGENCY STOP', 'warn');
+      sound('alarm');
+      return;
+    }
     apOff('EMERGENCY BRAKE');
     cutEngine();
     S.airbrake = true;
@@ -479,7 +544,14 @@ const Core = (() => {
   const inSpace = () => S.launched && !S.done && S.body === 'EARTH' && S.alt > 100000;
 
   function toggleBay() {
-    if (!orbiter()) return S.launched ? 'Drop the fuel tank first!' : 'Only open the bay doors in space!';
+    if (V.cargo == null) return 'This ship has no payload bay!';
+    if (S.stage > V.cargo) return 'The cargo module is already gone!';
+    if (!cargoStage()) {
+      return !S.launched
+        ? 'Only open the bay doors in space!'
+        : isShuttle() ? 'Drop the fuel tank first!'
+        : 'Drop the rocket stages first!';
+    }
     if (!inSpace()) return 'Only open the bay doors in space!';
     S.bay = !S.bay;
     if (!S.bay) S.arm = false;
@@ -565,6 +637,7 @@ const Core = (() => {
 
   function refuel() {
     if (!onWorld()) return 'Land at a base first!';
+    if (S.rover) return 'Park the rover first! Tap PARK ROVER.';
     if (!V.reuse) return 'The SL-84\'s ascent stage can\'t be refuelled. Board the Mars ship instead!';
     if (S.wait) return 'Already refuelling!';
     if (S.fuel[3] >= V.stages[3].fuel * 0.999) return 'Tanks are already full!';
@@ -590,6 +663,7 @@ const Core = (() => {
 
   function grabRock() {
     if (!onWorld()) return 'Land on the Moon or Mars first!';
+    if (S.rover) return roverCollect();
     if (S.rocks >= 30) return 'The sample box is full!';
     S.rocks++;
     const k = (S.body === 'MARS'
@@ -598,6 +672,87 @@ const Core = (() => {
       5)];
     log(`${S.body} SAMPLE ${S.rocks} COLLECTED: ${k.toUpperCase()}`, 'ok');
     return null;
+  }
+
+  /* ---------- rover ---------- */
+  function toggleRover() {
+    if (!onWorld()) return 'The rover is parked at the bases. Land on the Moon or Mars first!';
+    if (S.wait) return 'Wait until the tanks are full!';
+    const r = S.rover;
+    if (r) {
+      if (Math.abs(r.x - 14) > 15) {
+        r.home = r.auto = true;
+        toast('Driving back to the base first…', '');
+        return null;
+      }
+      parkRover();
+      return null;
+    }
+    S.ap.on = false;
+    cutEngine();
+    S.att = 'MAN';
+    S.rover = S.trips[S.body] = S.trips[S.body] || Drive.create(S.body);
+    S.rover.auto = S.rover.home = false;
+    log(`${S.rover.car.name} — ALL ABOARD!`, 'ok');
+    toast('Joystick left or right to drive. Hold BRAKES to stop!', 'good');
+    sound('gear');
+    return null;
+  }
+
+  function parkRover() {
+    S.rover.v = 0;
+    S.rover = null;
+    S.throttle = 0;
+    log('ROVER PARKED AT THE BASE', 'info');
+    sound('gear');
+  }
+
+  function roverManual() {
+    if (S.rover.auto) log('ROVER SELF-DRIVING OFF — YOU HAVE THE WHEEL', 'warn');
+    S.rover.auto = S.rover.home = false;
+  }
+
+  function roverCollect() {
+    const r = S.rover, n = Drive.next(r), here = Drive.siteHere(r);
+    if (!here) {
+      return n.kind === 'base'
+        ? 'You found everything! Drive back to the base.'
+        : `Nothing here. ${n.name} is ${Math.abs(n.x - r.x).toFixed(0)} m ${n.x > r.x ? 'right ▶' : '◀ left'}`;
+    }
+    if (Math.abs(r.v) > .5) return 'Stop the rover first!';
+    r.found.push(here.name);
+    if (here.kind !== 'mirror' && here.kind !== 'robot') S.rocks++;
+    log(`${here.name}: ${here.fact}`, 'ok');
+    toast(`${here.name}! ${here.fact}`, 'good');
+    sound('success');
+    if (Drive.allFound(r)) log('ALL PLACES FOUND — DRIVE BACK TO THE BASE', 'info');
+    return null;
+  }
+
+  function roverStep(dt) {
+    const r = S.rover, b = B();
+    const input = r.auto
+      ? Drive.steer(r)
+      : { drive: S.joy.active ? S.joy.x : S.throttle, brake: S.retro || S.ebrake > 0 };
+    const event = Drive.step(r, input, b.GM / (b.R * b.R), dt);
+    if (event === 'jump') sound('gear');
+    if (event === 'land') {
+      sound('boomlet');
+      once('hop' + S.body, () => log(`BIG JUMP! GRAVITY HERE IS ONLY ${S.body === 'MOON' ? 'ONE SIXTH' : 'ABOUT ONE THIRD'} OF EARTH'S`, 'info'));
+    }
+    if (event === 'limit') {
+      S.throttle = 0;
+      toast('Far enough! The crew must be able to walk back if the rover breaks. Apollo had this rule too.', '');
+    }
+    if (Math.abs(r.x - 14) < 8 && Math.abs(r.v) < .3) {
+      if (Drive.allFound(r) && !r.finished) {
+        r.finished = true;
+        S.roverDone = { body: S.body, odo: r.odo, found: r.found.length };
+        log(`ROVER MISSION COMPLETE — ${Math.round(r.odo)} m DRIVEN!`, 'ok');
+        sound('success');
+        parkRover();
+      } else if (r.home) parkRover();
+    }
   }
 
   /* ---------- orbital mechanics ---------- */
@@ -1372,6 +1527,20 @@ const Core = (() => {
     return o;
   }
 
+  const MARS_CRUISE = 600; // seconds of play for the flight to Mars, so launch to landing takes about 20 minutes
+  /* shown one by one on the long flight to Mars */
+  const CRUISE_NEWS = [
+    'ROUTE CHECK — WE FLY A HALF CIRCLE AROUND THE SUN TO CATCH MARS',
+    'CREW EXERCISE — TWO HOURS A DAY KEEPS BONES AND MUSCLES STRONG',
+    'WATER RECYCLER OK — YESTERDAY\'S SWEAT IS TODAY\'S DRINKING WATER',
+    'RADIO CHECK — MESSAGES TO EARTH NOW TAKE MINUTES, NOT SECONDS',
+    'HALFWAY! — EARTH IS JUST A BRIGHT BLUE STAR BEHIND US',
+    'SOLAR STORM DRILL — THE WATER TANKS MAKE A GOOD SHELTER',
+    'SUNLIGHT HERE IS ONLY ABOUT HALF AS BRIGHT AS AT EARTH',
+    'HEAT SHIELD INSPECTION — ALL GOOD FOR MARS ENTRY',
+    'LANDING REHEARSAL — MARS IS GETTING BIGGER IN THE WINDOW'
+  ];
+
   function cruiseSun(to) {
     const ap = S.ap, p = cart();
     if (ap.to !== to || !ap.tArr || ap.tArr < S.time + 5 * DAY && dist(to) > 4e9) {
@@ -1388,6 +1557,11 @@ const Core = (() => {
     }
     if (ap.tFix == null) ap.tFix = S.time + DAY;
     const left = ap.tArr - S.time, name = to === 'MARS' ? 'MARS' : 'EARTH';
+    if (to === 'MARS') {
+      if (!ap.cruise) ap.cruise = left;
+      const n = Math.floor((1 - left / ap.cruise) * (CRUISE_NEWS.length + 1));
+      if (n >= 1 && n <= CRUISE_NEWS.length && !S.quick) once('news' + n, () => log(CRUISE_NEWS[n - 1], 'info'));
+    }
     if (S.time >= ap.tFix - 1 && left > 2 * DAY) {
       const L = lambert(p, planet(to, ap.tArr), left);
       ap.tFix = S.time + (left > 30 * DAY ? left * 0.5 : left > 8 * DAY ? left - 6 * DAY : 1e9);
@@ -2006,6 +2180,7 @@ const Core = (() => {
         ap.mode = 'HOME';
         return;
       }
+      if (V.hop) return hop(dt, g, r, mass);
       if (ap.stage === '') {
         ap.dir = 1;
         ap.stage = S.peri > 100000 ? 'ORBIT' : 'UP';
@@ -2018,6 +2193,7 @@ const Core = (() => {
         cutEngine();
         ap.stage = 'ORBIT';
         orbitDone();
+        if (V.cargo != null) dropTo(V.cargo);
       }
       return;
     }
@@ -2056,6 +2232,41 @@ const Core = (() => {
       if (S.throttle > 0.02) ensureEngine();
       ap.sub = `CRUISE ${ap.spd} m/s · now ${v.toFixed(0)}`;
     }
+  }
+
+  /* suborbital flight: straight up, cut the engine when we are fast enough, float, and fall back under parachutes */
+  function hop(dt, g, r, mass) {
+    const ap = S.ap, top = S.alt + S.vy * S.vy / (2 * g);
+    if (S.stage === 0 && S.vy >= 0 && S.fuel[0] > 0 && top < ap.alt * 1000 && ap.stage !== 'FLOAT') {
+      S.apPitch = S.alt < 500 ? 90 : 89.5; // lean out over the sea a little
+      S.throttle = Math.min(1, V.glim * G0 * mass / stg().thrust);
+      ensureEngine();
+      ap.sub = `CLIMBING · WILL REACH ${km(top)} km`;
+      return;
+    }
+    if (ap.stage !== 'FLOAT') {
+      ap.stage = 'FLOAT';
+      cutEngine();
+      log('ENGINE CUTOFF — NOW WE COAST UP TO SPACE', 'ok');
+    }
+    if (S.stage === 0) {
+      S.apPitch = 90;
+      ap.sub = 'COASTING UP';
+      if (S.alt < 50000 && S.vy > 0) return;
+      stageSep();
+      log('THE BOOSTER FLIES HOME TO LAND BY ITSELF', 'info');
+      return;
+    }
+    if (S.alt > 80000) {
+      once('float', () => {
+        log('WEIGHTLESS! UNBUCKLE AND FLOAT AROUND THE CABIN', 'ok');
+        toast('You are weightless for about 3 minutes!', 'good');
+      });
+      S.apPitch = 90;
+      ap.sub = S.vy > 0 ? `FLOATING UP · ${km(S.alt)} km` : `FLOATING DOWN · ${km(S.alt)} km`;
+      return;
+    }
+    entry(dt, g, mass);
   }
 
   function orbitDone() {
@@ -2307,6 +2518,7 @@ const Core = (() => {
   function step(dt) {
     if (!S || S.done === 'LOST') return;
     S.time += dt;
+    if (S.rover) roverStep(dt);
     if (S.cd !== null && !S.launched) countdown(dt);
     if (S.met !== null) S.met += dt;
     if (S.sepT > 0) S.sepT -= dt;
@@ -2357,7 +2569,7 @@ const Core = (() => {
     let ax = F * Math.cos(th) / m, ay = F * Math.sin(th) / m;
     if (S.les > 0) {
       S.les -= dt;
-      ax += 55 * Math.cos(th) * 0.5 + 12;
+      ax += 55 * Math.cos(th) * 0.5 + (S.padAbort ? 30 : 12); // from the pad, lean well out over the sea
       ay += 55;
     }
     if (S.rcs) {
@@ -2503,7 +2715,33 @@ const Core = (() => {
     }
     let n = 0;
     while (t >= DT && n++ < 1500) t -= S.done !== 'LOST' && canCoast() ? coastStep(t) : (step(DT), DT);
+    if (S.quick && (!cruising() || !S.ap.on || !S.autoW)) skipOver();
     return n >= 1500 ? 0 : Math.max(0, t);
+  }
+
+  /* on the long quiet way between two worlds, thousands of km from either */
+  function cruising() {
+    if (!S.launched || S.done || S.abort) return false;
+    return S.body === 'SUN' || S.alt > 3e6 && (S.apo > 1e8 || S.orb && S.orb.eps >= 0);
+  }
+
+  /* fast-forward the cruise. Course corrections still happen; it ends by itself close to the next world */
+  function skipCruise() {
+    if (!cruising()) return 'You can skip once the ship is cruising between worlds!';
+    if (!S.ap.on) return 'Engage AUTOPILOT first — it steers while we skip!';
+    if (S.quick) return 'Already skipping. Hold on tight!';
+    S.quick = S.autoW = true;
+    log('CREW ASLEEP — SKIPPING THE CRUISE', 'info');
+    sound('success');
+    return null;
+  }
+
+  function skipOver() {
+    S.quick = false;
+    if (!cruising() && !S.done) {
+      log('CREW AWAKE — END OF THE CRUISE', 'ok');
+      toast(`Wake up! ${S.body === 'MOON' ? 'The Moon' : S.body === 'MARS' ? 'Mars' : 'Earth'} is right ahead!`, 'good');
+    }
   }
 
   function autoWarp() {
@@ -2518,20 +2756,26 @@ const Core = (() => {
       return S.thrustFrac > 0 ? Math.min(S.warp, 50) : S.warp;
     }
     if (!S.ap.on && !S.abort) return 1;
-    if (S.rcs && S.alt > 1e6) return 10;
+    const toMoon = S.ap.mode === 'MOON' && !S.abort;
+    if (S.rcs && S.alt > 1e6) return S.quick ? 60 : 10;
     if (S.thrustFrac > 0 && S.ap.stage === 'XBURN') return 12;
     if (S.thrustFrac > 0 || S.sepT > 0 || S.boostFrac > 0) {
       return E
-        ? (S.alt > 90000 ? 6 : 1)
+        ? (S.alt > 90000 ? toMoon ? 9 : 6 : V.hop && S.alt > 5000 ? 2 : 1)
         : M ? (S.vy < 0 && S.alt < B().top ? (S.alt > 3000 ? 2 : 1) : S.alt > 40000 ? 6 : 1)
         : S.body === 'SUN' ? 6
         : (S.ap.mode === 'MARS' && S.vy > -1
           ? (S.alt > 3000 ? 5 : 1)
-          : S.ap.mode === 'MOON' ? (S.alt > 4000 || S.alt > 1500 && S.ap.stage === 'PDI' ? 5 : 1)
+          : toMoon ? (S.alt > 4000 ? 7 : S.alt > 1500 && S.ap.stage === 'PDI' ? 5 : 1)
           : S.alt > 3000 ? 5
           : 1);
     }
     if (canCoast()) {
+      if (S.quick) { // the lowest speed is safe because coastStep never jumps past a planned event
+        return S.body === 'SUN' ? clamp(S.ap.eta / .6, 3e5, 1.5e7) : clamp(S.ap.eta / .6, 5000, 2e5);
+      }
+      if (S.body === 'SUN' && S.ap.cruise && S.ap.to === 'MARS') return S.ap.cruise / MARS_CRUISE;
+      if (toMoon && S.body === 'MOON' && S.ap.eta >= 60) return clamp(S.ap.eta / 2.5, 1, 60000);
       const w = clamp(S.ap.eta / (S.body === 'SUN' ? 3 : 4), 1, S.body === 'SUN' ? 1.5e6 : 60000);
       return S.ap.eta < 60
         ? w
@@ -2549,7 +2793,7 @@ const Core = (() => {
     }
     return E && !S.les
       ? (S.alt > 45000
-        ? 12
+        ? (V.hop ? 4 : 12)
         : S.alt > 25000 ? 5
         : S.alt > 4000 ? 4
         : S.chute === 'OPEN' && S.alt > 1800 ? 9
@@ -2563,7 +2807,7 @@ const Core = (() => {
     w['OVERTEMP'] = S.temps.some((t, i) => S.engOK[i] && t > 1000) ? 2 : 0;
     w['ENGINE OUT'] = S.engOK.some(o => !o) ? 2 : 0;
     const ff = S.fuel[S.stage] / stg().fuel;
-    w['LOW FUEL'] = stg().thrust && ff < 0.1 && ff > 0 ? 1 : 0;
+    w['LOW FUEL'] = stg().thrust && !S.rover && ff < 0.1 && ff > 0 ? 1 : 0;
     w['STAGE EMPTY'] = stg().thrust && S.fuel[S.stage] <= 0 || S.boost.on && S.boost.fuel <= 0 ? 2 : 0;
     w['MAX-Q'] = S.q > 28000 && S.vy > 0 ? 1 : 0;
     w['HIGH G'] = S.g > 5 ? (S.g > 8 ? 2 : 1) : 0;
@@ -2584,6 +2828,7 @@ const Core = (() => {
     if (S.done === 'LANDED') {
       return S.wait
         ? 'REFUELLING'
+        : S.rover ? 'DRIVING'
         : S.body === 'MOON' ? 'ON THE MOON'
         : S.body === 'MARS' ? 'ON MARS'
         : 'LANDED';
@@ -2597,7 +2842,7 @@ const Core = (() => {
         : S.preheat ? 'ENGINE PREHEAT'
         : 'PRE-FLIGHT';
     }
-    if (S.les > 0) return 'ESCAPE TOWER!';
+    if (S.les > 0) return V.tower ? 'ESCAPE TOWER!' : 'ESCAPE THRUSTERS!';
     if (S.body === 'MOON') {
       if (S.peri > 8000 && S.apo < 1e7) return 'LUNAR ORBIT';
       if (S.thrustFrac > 0) return S.vy < 0 ? 'LUNAR DESCENT' : 'LUNAR ASCENT';
@@ -2631,7 +2876,9 @@ const Core = (() => {
     S.mars0 = 0;
     S.mars0 = windowPhase();
     S.ap.mode = { MOON: 'MOON', TOUR: 'MOON', MARS: 'MARS' }[S.mission] || 'ASCENT';
-    if (S.mission === 'MOONPRAC' || S.mission === 'RUNWAY' || S.mission === 'MARSPRAC') {
+    if (V.hop) S.ap.alt = V.hop;
+    const atBase = S.mission === 'ROVERMOON' || S.mission === 'ROVERMARS';
+    if (S.mission === 'MOONPRAC' || S.mission === 'RUNWAY' || S.mission === 'MARSPRAC' || atBase) {
       powerAll(true);
       S.sys.shield = true;
       S.launched = true;
@@ -2686,12 +2933,33 @@ const Core = (() => {
       S.ap.mode = 'MARS';
       S.noMoon = true;
     }
+    if (atBase) { // already landed at the base, with the rover waiting
+      const mars = S.mission === 'ROVERMARS';
+      S.stage = 3;
+      S.body = mars ? 'MARS' : 'MOON';
+      S.done = 'LANDED';
+      S.gear = true;
+      if (mars) {
+        S.time = 260 * DAY;
+        S.noMoon = S.marsVisited = true;
+        S.fuel[3] *= .1;
+      } else {
+        S.moonVisited = true;
+        S.fuel[3] *= .05;
+      }
+      S.temps = stg().labels.map(() => 15);
+      S.engOK = stg().labels.map(() => true);
+      S.worlds.push(S.body);
+      S.ap.mode = 'HOME';
+      toggleRover();
+    }
     S.mass = massNow();
     orbitCalc();
   }
 
   reset('SL84', 'ORBIT');
   return {
+    toggleRover, cargoStage, cruising, skipCruise,
     get S() { return S; }, get V() { return V; }, VEH, BODY, DM, DT, SYS, clamp, D2R, TAU, hooks, body: B,
     planet, PL, dist, lightMin, onMars, onWorld, capsule, marsShip, refuel, goMars, windowDays, transfer,
     DAY, stg, step, advance, autoWarp, reset, checklist, firstNoGo, preheatReady, canIgnite, deltaV,

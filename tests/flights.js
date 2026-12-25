@@ -2,8 +2,10 @@
    Run from the project folder:   node tests/flights.js          (all flights)
                                   node tests/flights.js mars     (only names containing "mars")
                                   node tests/flights.js mars -v  (with the mission log)
+                                  node tests/flights.js 1/4      (the first quarter; run 1/4 to 4/4 at once to go faster)
    Exits with code 1 if any flight fails. No packages needed. */
-const args = process.argv.slice(2), verbose = args.includes('-v'), only = args.find(a => a !== '-v');
+const args = process.argv.slice(2), verbose = args.includes('-v'), part = args.find(a => /^\d+\/\d+$/.test(a));
+const only = args.find(a => a !== '-v' && a !== part), [slot, slots] = part ? part.split('/').map(Number) : [1, 1];
 
 const C = require('../physics.js');
 C.hooks.log = m => { if (verbose) console.log('     ', C.S.met == null ? 'T-' : 'T+' + Math.round(C.S.met) + 's', m); };
@@ -62,18 +64,103 @@ for (const [ship, times] of [['SL84', [3, 20, 60, 100, 140, 200, 300, 450, 560]]
 for (const [ship, mission, body] of [['SL84', 'MOONPRAC', 'MOON'], ['XM90', 'MARSPRAC', 'MARS'], ['ER47', 'RUNWAY', 'EARTH']])
   test(`${mission} practice landing`, () => { C.reset(ship, mission); left = 0; C.apToggle(); return land(body); });
 
+/* the small rockets */
+test('SL47 satellite release and home', () => {
+  launch('SL47', 'ORBIT');
+  return inOrbit() && !C.toggleBay() && !C.toggleArmBot() && !C.deploySat() && goHome();
+});
+test('SL47 to 500 km and home', () => { launch('SL47', 'ORBIT'); C.S.ap.alt = 500; return inOrbit() && goHome(); });
+test('SH12 hop above 100 km and home', () => { launch('SH12', 'HOP'); return land('EARTH') && C.S.maxAlt > 100000 && C.S.maxAlt < 125000; });
+test('SH12 come home during the climb', () => { launch('SH12', 'HOP'); return fly(S => S.met > 40, 300) && goHome(); });
+for (const [ship, times] of [['SL47', [3, 60, 140, 300]], ['SH12', [3, 40, 100, 200]]])
+  for (const t of times) test(`${ship} abort at T+${t}s`, () => { launch(ship, 'ORBIT'); return fly(S => S.met > t, 900) && !C.abort() && land('EARTH'); });
+
+/* abort on the pad, cold and after a stopped countdown */
+for (const ship of ['SL84', 'XM90', 'SL47', 'SH12']) test(`${ship} pad abort`, () => {
+  C.reset(ship, 'ORBIT'); left = 0;
+  return !C.abort() && C.S.launched && land('EARTH') && C.S.maxAlt > 400 && C.S.maxG < 10;
+});
+test('ER47 pad evacuation, then a normal launch', () => {
+  C.reset('ER47', 'ORBIT');
+  if (C.abort() || C.S.launched) return false;
+  launch('ER47', 'ORBIT');
+  return inOrbit();
+});
+test('SL84 countdown stops first, second abort escapes', () => {
+  launch('SL84', 'ORBIT');
+  return !C.abort() && C.S.cd === null && !C.S.launched && !C.abort() && C.S.launched && land('EARTH');
+});
+
+/* the rover */
+const explore = () => fly(S => { if (S.rover && Math.abs(S.rover.v) < 0.3) C.grabRock(); return !!S.roverDone; }, 900);
+for (const [ship, mission] of [['SL84', 'ROVERMOON'], ['XM90', 'ROVERMARS']])
+  test(`${mission} finds everything, then flies home`, () => {
+    C.reset(ship, mission); left = 0; C.apToggle();
+    return explore() && C.S.rover === null && goHome();
+  });
+for (const [ship, mission] of [['SL84', 'ROVERMOON'], ['XM90', 'ROVERMARS']])
+  test(`${mission} full throttle both ways stays on the ground plan`, () => {
+    C.reset(ship, mission); left = 0;
+    for (const x of [1, -1]) {
+      C.S.joy = { x, y: 0, active: true };
+      for (let i = 0; i < 9000; i++) C.advance(0.02);
+      if (Math.abs(C.S.rover.x - x * 330) > 1) return false;
+    }
+    C.S.joy = { x: 0, y: 0, active: false };
+    return !C.toggleRover() && fly(S => !S.rover, 300);
+  });
+test('SL84 lands, drives the rover, flies home', () => { launch('SL84', 'MOON'); return land('MOON') && !C.toggleRover() && !C.apToggle() && explore() && goHome(); });
+
+/* trip times, in minutes of play from liftoff to landing with AUTO time */
+const minutes = (body) => {
+  let t = 0;
+  return fly(S => { if (S.launched) t += FRAME; return S.done === 'LANDED' && S.body === body; }, 2500) ? t / 60 : NaN;
+};
+test('the Moon takes about 10 minutes', () => { launch('SL84', 'MOON'); const m = minutes('MOON'); return m > 9 && m < 11; });
+test('Mars takes about 20 minutes', () => { launch('XM90', 'MARS'); const m = minutes('MARS'); return m > 19 && m < 21; });
+
+/* skipping the cruise must land just as safely, and save most of the wait */
+const skipped = body => {
+  let t = 0, cruise = 0;
+  const ok = fly(S => {
+    if (S.launched) t += FRAME;
+    if (C.cruising()) { cruise += FRAME; if (!S.quick && S.ap.on) C.skipCruise(); }
+    return S.done === 'LANDED' && S.body === body;
+  }, 2500);
+  if (verbose) console.log('      play minutes', (t / 60).toFixed(1), 'cruise seconds', cruise.toFixed(0));
+  return ok && cruise < 45 && !C.S.quick;
+};
+const skipHome = () => { C.apMode('HOME'); if (!C.S.ap.on) C.apToggle(); return skipped('EARTH'); };
+for (const a of [0, 1, 2, 3, 4, 5]) test(`SL84 skips to the Moon and home, Moon at ${a}`, () => { launch('SL84', 'MOON', a); return skipped('MOON') && skipHome(); });
+for (const a of [1, 4]) test(`XM90 skips to Mars and home, Moon at ${a}`, () => { launch('XM90', 'MARS', a); return skipped('MARS') && skipHome(); });
+test('XM90 skips Moon to Mars', () => { launch('XM90', 'TOUR'); return skipped('MOON') && engage('MARS') && skipped('MARS'); });
+test('skip stops when the autopilot is switched off', () => {
+  launch('XM90', 'MARS');
+  if (!fly(S => S.body === 'SUN', 900) || C.skipCruise()) return false;
+  C.advance(1); C.apOff(); C.advance(1);
+  return !C.S.quick && typeof C.skipCruise() === 'string' && !C.apToggle() && land('MARS');
+});
+test('refuses: skipping on the pad and in orbit', () => { launch('SL84', 'ORBIT'); return typeof C.skipCruise() === 'string' && inOrbit() && typeof C.skipCruise() === 'string'; });
+
 /* things the game must refuse, with a friendly message */
 const says = m => typeof m === 'string' && m.length > 0;
 test('refuses: shuttle to moon or mars', () => { C.reset('ER47', 'ORBIT'); return says(C.apMode('MOON')) && says(C.apMode('MARS')); });
 test('refuses: SL84 straight to mars', () => { C.reset('SL84', 'ORBIT'); return says(C.apMode('MARS')); });
+test('refuses: small rockets to moon or mars', () => ['SL47', 'SH12'].every(s => { C.reset(s, 'ORBIT'); return says(C.apMode('MOON')) && says(C.apMode('MARS')); }));
+test('refuses: flying away while driving the rover', () => {
+  C.reset('SL84', 'ROVERMOON');
+  return says(C.apMode('HOME')) && says(C.setEngine(true)) && says(C.stageSep()) && says(C.goMars()) && says(C.grabRock());
+});
+test('refuses: rover while flying', () => { C.reset('SL84', 'MOONPRAC'); return says(C.toggleRover()); });
 test('refuses: launch before the checklist is done', () => { C.reset('SL84', 'ORBIT'); return says(C.startCountdown()); });
 test('refuses: parachute on the moon', () => { C.reset('SL84', 'MOONPRAC'); return says(C.deployChute()); });
 test('refuses: U-turn halfway to mars', () => { launch('XM90', 'MARS'); return fly(S => S.body === 'SUN', 2500) && says(C.apMode('HOME')); });
 
 /* ---------- run ---------- */
-let bad = 0, n = 0;
+let bad = 0, n = 0, seen = 0;
 for (const [name, fn] of tests) {
   if (only && !name.toLowerCase().includes(only.toLowerCase())) continue;
+  if (seen++ % slots !== slot - 1) continue;
   n++; let ok = false, err = '';
   try { ok = fn() === true; } catch (e) { err = ' ' + e.stack; }
   if (!ok) bad++;
