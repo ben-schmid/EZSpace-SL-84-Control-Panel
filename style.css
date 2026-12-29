@@ -771,7 +771,7 @@ main {
   font-size: 16px;
   font-weight: 700;
   letter-spacing: .05em;
-  z-index: 50;
+  z-index: 70;
   opacity: 0;
   pointer-events: none;
   transition: .25s;
@@ -813,3 +813,63 @@ main {
 .fun .btn { min-height: 54px; font-size: 11px }
 .lightbar { display: flex; gap: 6px; justify-content: center; margin-top: 8px }
 .lightbar i { width: 16px; height: 16px; border-radius: 50%; background: #222 }
+
+/* co-op: tabs, lobby and crew bar */
+.tabs { display: flex; gap: 8px; flex: 1 }
+.coop { min-height: 420px }
+.cobox { max-width: 860px; margin: 0 auto; background: linear-gradient(#16304d,#0b1624); border: 1px solid var(--line2); border-radius: 16px; padding: 18px }
+.cobox h3 { margin: 0 0 6px; font-size: 17px; color: #6cc8ff }
+.cobox p { margin: 0 0 12px; font-size: 13px; line-height: 1.5; color: #b6c8d8 }
+.cobox label { display: block; font-size: 12px; letter-spacing: .1em; color: var(--dim); margin-bottom: 18px }
+.cobox input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 12px 14px;
+  min-height: 56px;
+  font: 700 20px var(--mono);
+  color: #fff;
+  background: #071019;
+  border: 2px solid var(--line2);
+  border-radius: 12px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.cobox input:focus { outline: none; border-color: var(--cy) }
+.cobox #coCode { margin: 0; flex: 1; min-width: 0; text-align: center; letter-spacing: .3em; font-size: 26px }
+.cobox .btn.big { flex: 1; width: 100% }
+.cocols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px }
+.costat { min-height: 20px; margin: 14px 0 0 !important; color: var(--am) !important }
+.cohead { display: flex; gap: 20px; align-items: center; margin-bottom: 12px }
+.cohead b { display: block; font-size: 12px; letter-spacing: .1em; color: var(--dim) }
+.cocode { font-size: 52px; font-weight: 800; letter-spacing: .15em; color: var(--gr); text-shadow: 0 0 16px #3dff8a66 }
+.crewrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 66px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  background: #071019;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+}
+.crewrow .who { flex: 1; min-width: 0 }
+.crewrow .who b { display: block; font-size: 17px; color: #fff }
+.crewrow .who span { font-size: 12px; color: #9fb4c6 }
+.crewrow.empty { justify-content: center; border-style: dashed; color: var(--dim); font-size: 12px; letter-spacing: .15em }
+.away { opacity: .5 }
+.crewbar { padding: 6px 12px; border-bottom: 1px solid var(--line); background: #06090d; display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.crewchip { padding: 6px 12px; min-height: 48px; border: 1px solid var(--line2); border-radius: 12px; background: #071019; text-align: left; font-size: 13px }
+.crewchip b { display: block; color: #fff; text-transform: none; letter-spacing: 0 }
+.crewchip span { font-size: 10px; letter-spacing: .06em; color: #9fb4c6 }
+.crewchip.flies { border-color: var(--gr); box-shadow: 0 0 12px #3dff8a44 }
+.crewbar .btn.big { min-height: 48px; padding: 8px 16px; font-size: 13px }
+.seek { color: var(--am); font-size: 13px }
+.notmine { opacity: .38; filter: grayscale(.8) }
+.noeng .engPanel { display: none }
+@media (max-width:930px) { /* upright iPad */
+  .crewrow { flex-wrap: wrap }
+  .crewrow .who { flex: 1 0 100% }
+}
+@media (max-width:700px) { .cocols { grid-template-columns: 1fr } }

@@ -127,6 +127,7 @@ const Core = (() => {
 
   /* ---------- commands (return a message string if refused) ---------- */
   function toggleSys(k) {
+    if (!SYS.some(s => s[0] === k)) return;
     S.sys[k] = !S.sys[k];
     const n = SYS.find(s => s[0] === k)[1];
     log(`${n} ${S.sys[k] ? 'ONLINE' : 'OFFLINE'}`, S.sys[k] ? 'ok' : 'warn');
@@ -502,6 +503,60 @@ const Core = (() => {
     if (S.ap.on) apOff('MANUAL OVERRIDE');
     if (S.rover) roverManual();
     S.att = 'MAN';
+  }
+
+  /* ---------- hand controls: everything the page may change in the flight goes through a command ---------- */
+  function manualThrottle(t) {
+    if (S.ap.on) apOff('MANUAL THROTTLE');
+    setThrottle(t);
+  }
+
+  function joystick(x, y, active) {
+    S.joy = { x: active ? clamp(x, -1, 1) : 0, y: active ? clamp(y, -1, 1) : 0, active: !!active };
+  }
+
+  function setAtt(a) {
+    const names = { MAN: 'MANUAL', VERT: 'STRAIGHT UP', PRO: 'PROGRADE', RETRO: 'RETROGRADE', HRZN: 'HORIZON' };
+    if (a === 'LEVEL') {
+      S.roll = 0;
+      log('ROLL LEVELED', 'info');
+      return null;
+    }
+    if (!names[a]) return null;
+    if (S.ap.on) apOff('SAS MODE CHANGE');
+    if (!S.sys.hyd) return 'Attitude hold needs HYDRAULICS';
+    S.att = a;
+    log(`SAS: ${names[a]}`, 'info');
+    return null;
+  }
+
+  function setRetro(on) { S.retro = !!on; }
+
+  /* time speed: 0 = AUTO */
+  function setWarp(w) {
+    if (!w) {
+      S.autoW = true;
+      return null;
+    }
+    if (w > 5 && S.launched && !S.done && S.body === 'EARTH' && S.alt < 70000) {
+      return 'Fast-forward above 5× only works in space (70 km+)';
+    }
+    S.autoW = false;
+    S.warp = clamp(w, 1, 1000);
+    return null;
+  }
+
+  /* autopilot targets: 'alt' in km, 'spd' in m/s */
+  function adjust(what, d) {
+    if (what === 'alt') S.ap.alt = clamp(S.ap.alt + d, 1, 2000);
+    if (what === 'spd') S.ap.spd = clamp(S.ap.spd + d, 0, 9000);
+  }
+
+  /* co-op: show the captain's flight. The state object stays the same one, so the page can keep hold of it */
+  function load(veh, values, gone = []) {
+    V = VEH[veh] || V;
+    gone.forEach(k => delete S[k]);
+    Object.assign(S, values);
   }
 
   function deployChute() {
@@ -3433,7 +3488,8 @@ const Core = (() => {
 
   reset('SL84', 'ORBIT');
   return {
-    docking, nearStation, dockButton, rel, staPhi, steelShip, STATION, DOCK, toggleRover, cargoStage, cruising, skipCruise,
+    docking, nearStation, dockButton, rel, staPhi, steelShip, STATION, DOCK, manualThrottle, joystick, setAtt, setRetro, setWarp, adjust, load,
+    toggleRover, cargoStage, cruising, skipCruise,
     get S() { return S; }, get V() { return V; }, VEH, BODY, DM, DT, SYS, clamp, D2R, TAU, hooks, body: B,
     planet, PL, dist, lightMin, onMars, onWorld, capsule, marsShip, refuel, goMars, windowDays, transfer,
     DAY, stg, step, advance, autoWarp, reset, checklist, firstNoGo, preheatReady, canIgnite, deltaV,

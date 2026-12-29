@@ -7,13 +7,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#05070a">
 <title>EZ Space Flight Control</title>
-<link rel="icon" href="icon.png?v=4">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="icon" href="icon.png?v=5">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <div class="app">
-<header>
-  <div class="brand"><img class="logo" id="logoImg" alt="EZ Space logo" src="logo.jpg?v=4"><div>EZ SPACE<br><small id="shipName">SL-84 HYPER SPEED</small></div></div>
+<div class="top"><header>
+  <div class="brand"><img class="logo" id="logoImg" alt="EZ Space logo" src="logo.jpg?v=5"><div>EZ SPACE<br><small id="shipName">SL-84 HYPER SPEED</small></div></div>
   <div class="clock" id="clock">T- --:--:--</div>
   <div class="phase" id="phase">PRE-FLIGHT</div>
   <div class="spacer"></div>
@@ -23,14 +23,15 @@
   <button class="btn sm" id="fs">FULL SCREEN</button>
   <button class="btn sm hold red" id="reset">HOLD: NEW MISSION</button>
 </header>
+<div class="crewbar" id="crewBar" hidden></div></div>
 <main>
 <!-- LEFT -->
 <section class="col">
-  <div class="panel"><h2>SYSTEMS POWER <em id="sysCount">0/8</em></h2>
+  <div class="panel engPanel"><h2>SYSTEMS POWER <em id="sysCount">0/8</em></h2>
     <div class="grid2" id="sys"></div>
     <button class="btn grn hold" id="powerAll" style="width:100%;margin-top:8px">HOLD: POWER UP ALL<span class="sub">flip every switch at once</span></button>
   </div>
-  <div class="panel"><h2>ENGINE PREHEAT <em id="engLbl">MERLIN ×3</em></h2>
+  <div class="panel engPanel"><h2>ENGINE PREHEAT <em id="engLbl">MERLIN ×3</em></h2>
     <div class="temps" id="temps"></div>
     <div class="status" id="phStat">COLD</div>
     <button class="btn a big" id="preheat" style="width:100%">PREHEAT ENGINES<span class="sub">warm up the turbopumps</span></button>
@@ -59,7 +60,7 @@
       <div class="wtag">EXTERNAL CAM 1</div>
       <div class="wtag rt">LIVE</div>
       <button class="btn a" id="skip" hidden>SKIP THE CRUISE ▶▶<span class="sub">straight to the arrival</span></button>
-      <img class="wlogo" alt="" src="logo.jpg?v=4"></div>
+      <img class="wlogo" alt="" src="logo.jpg?v=5"></div>
   </div>
   <div class="panel"><h2>FLIGHT DATA</h2>
     <div class="readouts">
@@ -171,8 +172,28 @@
 <div class="toast" id="toast"></div>
 <!-- HANGAR -->
 <div class="ovl hidden" id="hangar"><div class="hgr">
-  <div class="hgrH"><img alt="EZ Space" src="logo.jpg?v=4"><h1>CHOOSE YOUR SHIP</h1><button class="btn sm" id="hangarX">BACK</button></div>
-  <div class="ships">
+  <div class="hgrH"><img alt="EZ Space" src="logo.jpg?v=5"><div class="tabs"><button class="btn sm on" id="tabShips">CHOOSE YOUR SHIP</button><button class="btn sm" id="tabCoop">👨‍🚀 CO-OP</button></div><button class="btn sm" id="hangarX">BACK</button></div>
+  <div class="coop" id="coop" hidden>
+    <div class="cobox" id="coStart">
+      <h3>FLY TOGETHER</h3>
+      <p>Up to 4 people in one rocket, each on their own iPad. Everyone needs to be on the same Wi-Fi.</p>
+      <label>YOUR ASTRONAUT NAME<input id="coName" maxlength="14" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Captain Comet"></label>
+      <div class="cocols">
+        <div><h3>START A GAME</h3><p>You are the captain and the pilot. You get a code for your crew.</p>
+          <button class="btn grn big" id="coHost">HOST A GAME</button></div>
+        <div><h3>JOIN A GAME</h3><p>Type the code from the captain's iPad.</p>
+          <div class="row"><input id="coCode" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="0000">
+          <button class="btn a big" id="coJoin">JOIN</button></div></div>
+      </div>
+      <p class="costat" id="coStat"></p>
+    </div>
+    <div class="cobox" id="coLobby" hidden>
+      <div class="cohead"><div><b id="coTitle">CREW CODE</b><span class="cocode" id="coShow">····</span></div><p id="coHint"></p></div>
+      <div id="coCrew"></div>
+      <div class="row"><button class="btn grn big" id="coGo">CHOOSE A MISSION</button><button class="btn red big hold" id="coLeave">HOLD: LEAVE</button></div>
+    </div>
+  </div>
+  <div class="ships" id="ships">
    <div class="ship" data-ship="SL84"><canvas></canvas><div class="info"><h3>SL-84 HYPER SPEED</h3><p>Giant Moon rocket. 7 separations and a Moon lander.</p><div class="mis"></div></div></div>
    <div class="ship xm" data-ship="XM90"><canvas></canvas><div class="info"><h3>XM-90 RED PIONEER</h3><p>Mars rocket with nuclear engines. Refuels on Mars!</p><div class="mis"></div></div></div>
    <div class="ship" data-ship="ER47"><canvas></canvas><div class="info"><h3>ER-47 SPACE SHUTTLE</h3><p>Wings, solid boosters and a cargo bay with a robot arm.</p><div class="mis"></div></div></div>
@@ -181,19 +202,27 @@
    <div class="ship low" data-ship="SH12"><canvas></canvas><div class="info"><h3>SH-12 SKY HOPPER</h3><p>Up to the edge of space and home again in 5 minutes.</p><div class="mis"></div></div></div>
   </div>
 </div></div>
+<!-- THE CAPTAIN OFFERS THE CONTROLS -->
+<div class="ovl hidden" id="offer"><div class="ovlbox">
+  <h1 class="ok" id="offerT">YOU HAVE CONTROL?</h1><p id="offerS"></p>
+  <button class="btn grn big" id="offerYes">I HAVE CONTROL!</button>
+  <button class="btn" id="offerNo">NOT NOW</button>
+</div></div>
 <!-- END OF FLIGHT CARD -->
 <div class="ovl hidden" id="ovl"><div class="ovlbox">
-  <img class="ovlLogo" alt="EZ Space" src="logo.jpg?v=4">
+  <img class="ovlLogo" alt="EZ Space" src="logo.jpg?v=5">
   <h1 id="ovlT">TOUCHDOWN</h1><p id="ovlS"></p>
   <button class="btn grn big" id="ovlAgain">FLY AGAIN</button>
   <button class="btn big mars" id="ovlMars" hidden>GO TO MARS</button>
   <button class="btn" id="ovlClose">KEEP LOOKING</button>
 </div></div>
 <!-- ?v= is the release number. When you deploy, raise every ?v= in this file, so the iPad never mixes old and new files. -->
-<script src="ships.js?v=4"></script>
-<script src="rover.js?v=4"></script>
-<script src="physics.js?v=4"></script>
-<script src="graphics.js?v=4"></script>
-<script src="ui.js?v=4"></script>
+<script src="ships.js?v=5"></script>
+<script src="rover.js?v=5"></script>
+<script src="physics.js?v=5"></script>
+<script src="graphics.js?v=5"></script>
+<script src="net.js?v=5"></script>
+<script src="coop.js?v=5"></script>
+<script src="ui.js?v=5"></script>
 </body>
 </html>

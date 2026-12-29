@@ -2,7 +2,7 @@
    Sound, buttons, the numbers on the panel, the hangar and the main loop. */
 (() => {
   'use strict';
-  const C = Core;
+  const C = Coop.core; // orders go through the crew rules first
   const { clamp } = Core;
   const { view, fmtAlt, fmtKm } = Graphics;
   const $ = id => document.getElementById(id);
@@ -110,7 +110,6 @@
     },
     boomlet: () => { noise(.4, .6, 600); }
   };
-  C.hooks.sound = (n, a) => { SND[n] && SND[n](a); };
   addEventListener('pointerdown', () => {
     audioInit();
     if (A.ctx && A.ctx.state === 'suspended') A.ctx.resume();
@@ -132,7 +131,6 @@
     toastT = setTimeout(() => toastEl.className = 'toast', 2600);
   }
 
-  C.hooks.toast = toast;
   const hms = t => {
     t = Math.max(0, Math.floor(t));
     if (t >= 86400) {
@@ -149,7 +147,7 @@
   }
 
   const logEl = $('log');
-  C.hooks.log = (m, c) => {
+  const logLine = (m, c) => {
     const li = document.createElement('li');
     li.className = c;
     const i = document.createElement('i');
@@ -158,6 +156,17 @@
     logEl.prepend(li);
     while (logEl.children.length > 80) logEl.lastChild.remove();
   };
+
+  /* what the simulation says also goes to the rest of the crew */
+  const share = (kind, fn) => {
+    C.hooks[kind] = (...a) => {
+      fn(...a);
+      Coop.relay(kind, a);
+    };
+  };
+  share('log', logLine);
+  share('toast', toast);
+  share('sound', (n, a) => { if (SND[n]) SND[n](a); });
 
   /* ---------- button helpers (every button always responds) ---------- */
   function refuse(el, msg) {
@@ -252,7 +261,8 @@
         el.setPointerCapture(e.pointerId);
       } catch (_) {}
       n = 0;
-      fn(n++);
+      const no = fn(n++);
+      if (no) return refuse(el, no);
       click();
       buzz(8);
       to = setTimeout(() => {
@@ -275,7 +285,8 @@
     b.dataset.k = k;
     b.innerHTML = `<span>${l}</span><span class="tog"></span>`;
     tap(b, () => {
-      C.toggleSys(k);
+      const no = C.toggleSys(k);
+      if (no) return no;
       tone(C.S.sys[k] ? 700 : 300, .08, 'sine', .06);
     });
     sysEl.append(b);
@@ -316,35 +327,30 @@
     b.textContent = w === 'A' ? 'AUTO ▶▶' : w + '×';
     b.dataset.w = w;
     tap(b, () => {
-      const s = C.S;
-      if (w === 'A') {
-        s.autoW = true;
-        toast('AUTO time: skips the long waits when autopilot is flying', '');
-        return;
-      }
-      if (w > 5 && s.launched && !s.done && s.body === 'EARTH' && s.alt < 70000) {
-        return 'Fast-forward above 5× only works in space (70 km+)';
-      }
-      s.autoW = false;
-      s.warp = w;
+      const no = C.setWarp(w === 'A' ? 0 : w);
+      if (!no && w === 'A') toast('AUTO time: skips the long waits when autopilot is flying', '');
+      return no;
     });
     warpEl.append(b);
   });
 
   /* ---------- wire controls ---------- */
   holdBtn($('powerAll'), 700, () => {
-    C.powerAll();
+    const no = C.powerAll();
+    if (no) return no;
     SND.success();
   });
   tap($('preheat'), () => C.togglePreheat());
   const guard = $('guard');
   tap($('cover'), () => {
-    C.setCover(!C.S.cover);
+    const no = C.setCover(!C.S.cover);
+    if (no) return no;
     tone(C.S.cover ? 500 : 250, .12, 'triangle', .08);
   });
   tap($('arm'), () => {
     if (!C.S.cover) return 'Lift the safety cover first!';
-    C.toggleArm();
+    const no = C.toggleArm();
+    if (no) return no;
     if (C.S.armed) SND.alarm();
   });
   holdBtn($('launch'), 1200, () => C.startCountdown(), () => C.S.launched
@@ -360,20 +366,27 @@
   holdBtn($('abort'), 1200, () => C.abort());
   holdBtn($('reset'), 800, () => { openHangar(); });
 
-  function newMission(veh, mis) {
-    veh = veh || C.V.id;
+  /* the captain's mission also starts on the other iPads; there it is only shown (remote) */
+  function newMission(veh, mis, remote, stay) {
+    if (Coop.mode === 'guest' && !remote) return 'Only the captain picks the mission!';
     C.reset(veh, mis);
+    if (!remote) {
+      Coop.live = true;
+      Coop.mission(veh, mis);
+    }
     const V = C.V;
     logEl.innerHTML = '';
     acked.clear();
     ovlShown = null;
     $('ovl').classList.add('hidden');
-    $('hangar').classList.add('hidden');
+    if (!stay) $('hangar').classList.add('hidden');
     buildTemps();
     Graphics.clearScene();
     acc = 0;
     document.querySelectorAll('.col').forEach(c => c.scrollTop = 0);
-    if (mis === 'ROVERMOON' || mis === 'ROVERMARS') {
+    if (remote) {
+      if (!stay) toast(`🚀 ${V.name}`, 'good');
+    } else if (mis === 'ROVERMOON' || mis === 'ROVERMARS') {
       C.hooks.log(`${C.S.rover.car.name} READY AT THE BASE. Find all 5 places!`, 'info');
     } else if (mis === 'MOONPRAC' || mis === 'RUNWAY' || mis === 'MARSPRAC' || mis === 'FLOPPRAC') {
       C.apToggle();
@@ -400,15 +413,15 @@
   function thrFromEv(e) {
     const r = thr.getBoundingClientRect();
     const t = 1 - clamp((e.clientY - r.top - 25) / (r.height - 50), 0, 1);
-    const s = C.S;
-    if (s.ap.on) C.apOff('MANUAL THROTTLE');
-    const old = Math.round(s.throttle * 20);
-    C.setThrottle(Math.round(t * 100) / 100);
-    if (Math.round(s.throttle * 20) !== old) tone(600 + s.throttle * 800, .015, 'square', .02);
+    if (Math.round(t * 20) !== thr._n) tone(600 + t * 800, .015, 'square', .02);
+    thr._n = Math.round(t * 20);
+    if (C.manualThrottle(Math.round(t * 100) / 100)) thr._d = false; // the controls were taken back
   }
 
   thr.addEventListener('pointerdown', e => {
     e.preventDefault();
+    const no = Coop.can('manualThrottle');
+    if (no) return refuse(thr, no);
     thr.setPointerCapture(e.pointerId);
     thr._d = true;
     buzz(8);
@@ -418,10 +431,7 @@
     if (thr._d) thrFromEv(e);
   });
   ['pointerup', 'pointercancel'].forEach(ev => thr.addEventListener(ev, () => thr._d = false));
-  document.querySelectorAll('[data-thr]').forEach(b => tap(b, () => {
-    if (C.S.ap.on) C.apOff('MANUAL THROTTLE');
-    C.setThrottle(+b.dataset.thr);
-  }));
+  document.querySelectorAll('[data-thr]').forEach(b => tap(b, () => C.manualThrottle(+b.dataset.thr)));
   tap($('engine'), () => C.setEngine(!C.S.engine));
   // autopilot
   tap($('ap'), () => C.apToggle());
@@ -449,24 +459,18 @@
   tap($('armBot'), () => C.toggleArmBot());
   tap($('sat'), () => C.deploySat());
   tap($('dock'), () => C.dockButton());
-  repeatBtn($('altM'), n => {
-    const a = C.S.ap;
-    a.alt = Math.max(1, a.alt - (n > 20 ? 25 : n > 8 ? 5 : 1));
-  });
-  repeatBtn($('altP'), n => {
-    const a = C.S.ap;
-    a.alt = Math.min(2000, a.alt + (n > 20 ? 25 : n > 8 ? 5 : 1));
-  });
-  repeatBtn($('spdM'), n => {
-    const a = C.S.ap;
-    a.spd = Math.max(0, a.spd - (n > 20 ? 100 : n > 8 ? 50 : 10));
-  });
-  repeatBtn($('spdP'), n => {
-    const a = C.S.ap;
-    a.spd = Math.min(9000, a.spd + (n > 20 ? 100 : n > 8 ? 50 : 10));
-  });
+  repeatBtn($('altM'), n => C.adjust('alt', -(n > 20 ? 25 : n > 8 ? 5 : 1)));
+  repeatBtn($('altP'), n => C.adjust('alt', n > 20 ? 25 : n > 8 ? 5 : 1));
+  repeatBtn($('spdM'), n => C.adjust('spd', -(n > 20 ? 100 : n > 8 ? 50 : 10)));
+  repeatBtn($('spdP'), n => C.adjust('spd', n > 20 ? 100 : n > 8 ? 50 : 10));
   // joystick
   const joy = $('joy'), knob = joy.querySelector('.knob');
+
+  function joyDrop() {
+    joy._d = false;
+    knob.style.setProperty('--jx', '0px');
+    knob.style.setProperty('--jy', '0px');
+  }
 
   function joyMove(e) {
     const r = joy.getBoundingClientRect(), rad = r.width / 2 - 40;
@@ -478,13 +482,15 @@
     }
     knob.style.setProperty('--jx', dx + 'px');
     knob.style.setProperty('--jy', dy + 'px');
-    C.S.joy = { x: dx / rad, y: -dy / rad, active: true };
+    if (C.joystick(dx / rad, -dy / rad, true)) joyDrop(); // the controls were taken back
   }
 
   joy.addEventListener('pointerdown', e => {
     e.preventDefault();
+    const no = C.manualOverride();
+    if (no) return refuse(joy, no);
     joy.setPointerCapture(e.pointerId);
-    C.manualOverride();
+    joy._d = true;
     buzz(10);
     click();
     if (!C.S.sys.hyd) {
@@ -495,44 +501,33 @@
     joyMove(e);
   });
   joy.addEventListener('pointermove', e => {
-    if (C.S.joy.active) joyMove(e);
+    if (joy._d) joyMove(e);
   });
   ['pointerup', 'pointercancel'].forEach(ev => joy.addEventListener(ev, () => {
-    C.S.joy = { x: 0, y: 0, active: false };
-    knob.style.setProperty('--jx', '0px');
-    knob.style.setProperty('--jy', '0px');
+    if (joy._d) C.joystick(0, 0, false);
+    joyDrop();
   }));
-  document.querySelectorAll('[data-att]').forEach(b => tap(b, () => {
-    const s = C.S, a = b.dataset.att;
-    if (a === 'LEVEL') {
-      s.roll = 0;
-      C.hooks.log('ROLL LEVELED', 'info');
-      return;
-    }
-    if (s.ap.on) C.apOff('SAS MODE CHANGE');
-    if (!s.sys.hyd) return 'Attitude hold needs HYDRAULICS';
-    s.att = a;
-    C.hooks.log(`SAS: ${b.textContent}`, 'info');
-  }));
+  document.querySelectorAll('[data-att]').forEach(b => tap(b, () => C.setAtt(b.dataset.att)));
   // brakes
   tap($('airbrake'), () => C.toggleAirbrake());
   tap($('gear'), () => C.toggleGear());
   holdBtn($('chute'), 600, () => C.deployChute());
-  holdBtn($('ebrake'), 900, () => { C.eBrake(); });
+  holdBtn($('ebrake'), 900, () => C.eBrake());
   const rb = $('retro');
   rb.addEventListener('pointerdown', e => {
     e.preventDefault();
     try {
       rb.setPointerCapture(e.pointerId);
     } catch (_) {}
-    C.S.retro = true;
+    const no = C.setRetro(true);
+    if (no) return refuse(rb, no);
     rb.classList.add('on');
     buzz(15);
     click();
     if (!C.S.launched) toast('Retro thrusters only work in flight', '');
   });
   onRelease(rb, () => {
-    C.S.retro = false;
+    if (rb.classList.contains('on')) C.setRetro(false);
     rb.classList.remove('on');
   });
   // fun
@@ -545,7 +540,7 @@
   tap($('radio'), () => {
     if (!C.S.sys.comms) return 'Radio is off — turn on COMMS';
     [1200, 1200, 900].forEach((f, i) => tone(f, .08, 'sine', .06, i * .12));
-    C.hooks.log(
+    logLine(
       RADIO[Math.floor(Math.random() * RADIO.length)].replace(/SL-84( Hyper Speed)?/g, C.V.short) +
         (C.S.body === 'MARS' || C.S.body === 'SUN' ? ` (signal took ${C.lightMin()} min)` : ''), 'info'
     );
@@ -567,12 +562,12 @@
     noise(.15, .2, 4000);
     view.flash = 1;
     const s = C.S;
-    C.hooks.log(`📸 PHOTO TAKEN at ${fmtAlt(s.alt)}, ${Math.hypot(s.vx, s.vy).toFixed(0)} m/s`, 'info');
+    logLine(`📸 PHOTO TAKEN at ${fmtAlt(s.alt)}, ${Math.hypot(s.vx, s.vy).toFixed(0)} m/s`, 'info');
   });
   tap($('status'), () => {
     const s = C.S, dv = C.deltaV();
     toast(`${C.phase()} · ${fmtAlt(s.alt)} · Δv left ${dv.toFixed(0)} m/s`, '');
-    C.hooks.log(
+    logLine(
       `STATUS: ${C.phase()} — ALT ${fmtAlt(s.alt)}, Δv ${dv.toFixed(0)} m/s, MAX G ${s.maxG.toFixed(1)}`,
       'info'
     );
@@ -606,7 +601,7 @@
   });
   tap($('ovlClose'), () => {
     $('ovl').classList.add('hidden');
-    if (C.onWorld()) {
+    if (C.onWorld() && !Coop.can('apMode')) {
       C.apMode('HOME');
       if (!C.S.ap.on) return C.apToggle();
     }
@@ -717,6 +712,14 @@
     return 'STEP 6 ▸ HOLD THE GREEN LAUNCH BUTTON!';
   }
 
+  /* in co-op the launch steps say who has to do them */
+  function crewHint(text) {
+    const step = /^STEP (\d) ▸ (.*)/.exec(text);
+    if (!Coop.mode || !step) return text;
+    const p = +step[1] < 3 ? Coop.owner('ENGINEER') : Coop.holder;
+    return p === Coop.me ? text : `WAITING FOR ${p.name.toUpperCase()} ▸ ${step[2]}`;
+  }
+
   /* clock, phase and power switches */
   function updateHeader(f) {
     const { s, V } = f;
@@ -768,7 +771,7 @@
     setOn($('arm'), s.armed);
     $('arm').classList.add('a');
     setT($('arm'), s.armed ? 'MASTER ARM: ARMED' : 'MASTER ARM: SAFE');
-    $('next').textContent = hintText(s, ready);
+    $('next').textContent = crewHint(hintText(s, ready));
     const Lb = $('launch');
     Lb.classList.toggle('locked', !!C.firstNoGo() || s.launched || s.cd !== null);
     setT(Lb, s.cd !== null ? `T-${Math.ceil(s.cd)}` : s.launched ? 'LAUNCHED' : 'HOLD TO LAUNCH');
@@ -1042,6 +1045,11 @@
         T.className = 'ok';
         Z.textContent = `${s.marsVisited ? (s.moonVisited ? 'The Moon, Mars, and home again!\n' : 'You flew to Mars and back!\n') : s.moonVisited ? 'You flew to the Moon and back!\n' : s.visited ? 'You docked with the space station!\n' : ''}${s.satOut ? 'Satellite delivered!\n' : ''}${V.flop ? 'From belly flop to standing up, on its own engines!\n' : ''}Welcome home, ${V.short}!${s.rocks ? `\nSpace rocks brought back: ${s.rocks}` : ''}\n\n${stats}`;
       }
+      if (Coop.can('apMode')) { // crew members just look; the pilot decides where to go next
+        $('ovlMars').hidden = true;
+        setT($('ovlClose'), 'KEEP LOOKING');
+      }
+      $('ovlAgain').hidden = Coop.mode === 'guest';
       setTimeout(() => {
         if (C.S === s && s.done) $('ovl').classList.remove('hidden');
       }, s.done === 'LOST' ? 1500 : 900);
@@ -1071,6 +1079,7 @@
     updateWarp(f);
     updateWarnings(f);
     updateFlightCard(f);
+    updateCrew();
   }
 
   /* ---------- hangar: pick a ship and a mission ---------- */
@@ -1115,7 +1124,21 @@
     });
   });
 
-  function openHangar() {
+  function showTab(coop) {
+    $('coop').hidden = !coop;
+    $('ships').hidden = coop;
+    setOn($('tabCoop'), coop);
+    setOn($('tabShips'), !coop);
+    if (!coop) requestAnimationFrame(drawHangar);
+  }
+
+  tap($('tabShips'), () => showTab(false));
+  tap($('tabCoop'), () => showTab(true));
+
+  function openHangar(coop) {
+    if (Coop.mode === 'guest') coop = true;
+    if (Coop.live) Coop.relay('toast', ['⏸ The captain is in the hangar', '']);
+    showTab(!!coop);
     $('hangar').classList.remove('hidden');
     requestAnimationFrame(drawHangar);
   }
@@ -1135,6 +1158,251 @@
   $('logoImg').addEventListener('load', redrawHangar);
   addEventListener('resize', redrawHangar);
 
+  /* ---------- co-op: joining, the crew list and handing over the controls ---------- */
+  const store = (box, k, v) => {
+    try {
+      return v === undefined ? box.getItem(k) : box.setItem(k, v);
+    } catch (e) {
+      return null;
+    }
+  };
+  const myKey = store(sessionStorage, 'ezKey') || Math.random().toString(36).slice(2) + Date.now().toString(36);
+  store(sessionStorage, 'ezKey', myKey);
+  let net = null, crewCode = '', joining = false, retry = 0, lock = null;
+  $('coName').value = store(localStorage, 'ezName') || '';
+  const coSay = m => { $('coStat').textContent = m || ''; };
+
+  function myName() {
+    const n = $('coName').value.trim();
+    if (n) store(localStorage, 'ezName', n);
+    return n;
+  }
+
+  /* keep the iPad from falling asleep: that would cut the connection */
+  async function stayAwake() {
+    try {
+      if (Coop.mode && !document.hidden) lock = await navigator.wakeLock.request('screen');
+    } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', stayAwake);
+  setInterval(Coop.beat, 1500); // "still here", even when the drawing is slow
+
+  function shutNet() {
+    clearTimeout(retry);
+    if (net) net.close();
+    net = null;
+    joining = false;
+    if (lock) lock.release().catch(() => {});
+    lock = null;
+  }
+
+  tap($('coHost'), () => {
+    if (!myName()) return 'Type your astronaut name first!';
+    if (joining) return 'Hold on, still joining…';
+    if (!window.RTCPeerConnection) return 'This browser can\'t play co-op.';
+    crewCode = '';
+    Coop.host(myName());
+    net = Net.host({
+      code(c) {
+        crewCode = c;
+        crewList();
+      },
+      link: l => Coop.addLink(l),
+      problem(m) {
+        Coop.leave();
+        coSay(m);
+        toast(m, 'bad');
+      }
+    });
+    coSay('');
+    stayAwake();
+  });
+
+  function connect() {
+    joining = true;
+    net = Net.join(crewCode, {
+      link(l) {
+        joining = false;
+        Coop.guest(l, myName(), myKey);
+        coSay('');
+        stayAwake();
+      },
+      problem(m) {
+        joining = false;
+        if (Coop.mode === 'guest') { // we were on board already: keep looking
+          retry = setTimeout(connect, 2500);
+          return;
+        }
+        net = null;
+        coSay(m);
+        toast(m, 'bad');
+      }
+    });
+  }
+
+  tap($('coJoin'), () => {
+    const c = $('coCode').value.replace(/\D/g, '');
+    if (!myName()) return 'Type your astronaut name first!';
+    if (c.length !== 4) return 'The code has 4 numbers. It is on the captain\'s iPad!';
+    if (joining) return 'Hold on, still joining…';
+    if (!window.RTCPeerConnection) return 'This browser can\'t play co-op.';
+    crewCode = c;
+    coSay('Looking for the captain…');
+    connect();
+  });
+
+  holdBtn($('coLeave'), 700, () => Coop.leave());
+  tap($('coGo'), () => {
+    if (Coop.mode === 'host') showTab(false);
+    else if (Coop.live) $('hangar').classList.add('hidden');
+    else return 'Waiting for the captain to pick a mission!';
+  });
+
+  Coop.on.mission = (veh, mis, live) => newMission(veh, mis, true, !live);
+  Coop.on.said = toast;
+  Coop.on.offered = () => {
+    $('offerT').textContent = '🕹️ TAKE THE CONTROLS?';
+    $('offerS').textContent = `${Coop.players[0].name} wants to hand you the controls of the ${C.V.short}.`;
+    $('offer').classList.remove('hidden');
+    SND.apon();
+  };
+  tap($('offerYes'), () => {
+    $('offer').classList.add('hidden');
+    Coop.accept();
+  });
+  tap($('offerNo'), () => {
+    $('offer').classList.add('hidden');
+    Coop.decline();
+  });
+  Coop.on.lost = () => {
+    toast('Lost the captain! Trying to get back…', 'bad');
+    nopeSnd();
+    joyDrop();
+    thr._d = false;
+    crewList();
+    connect();
+  };
+  Coop.on.ended = (was, why) => {
+    shutNet();
+    $('offer').classList.add('hidden');
+    if (was !== 'guest') return;
+    toast(why || 'You left the rocket.', '');
+    newMission('SL84', 'ORBIT', true, true); // back to an empty launch pad of our own
+    openHangar(true);
+  };
+
+  let wasFlying = true;
+  Coop.on.crew = () => {
+    if (Coop.mode) {
+      if (Coop.offer !== Coop.me?.id) $('offer').classList.add('hidden');
+      if (Coop.flying !== wasFlying) {
+        toast(Coop.flying ? '🕹️ YOU HAVE CONTROL!' : `🕹️ ${Coop.holder.name} has the controls`, Coop.flying ? 'good' : '');
+        if (!Coop.flying) {
+          joyDrop();
+          thr._d = false;
+          rb.classList.remove('on');
+        }
+      }
+      wasFlying = Coop.flying;
+    } else {
+      wasFlying = true;
+    }
+    crewList();
+  };
+
+  const make = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    e.className = cls;
+    if (text) e.textContent = text;
+    return e;
+  };
+
+  /* the lobby and the crew bar at the top */
+  function crewList() {
+    const on = Coop.mode, host = on === 'host', me = Coop.me;
+    $('coStart').hidden = !!on;
+    $('coLobby').hidden = !on;
+    const bar = $('crewBar');
+    bar.hidden = !on;
+    bar.replaceChildren();
+    if (!on || !me) return;
+    $('coTitle').textContent = host ? 'CREW CODE' : 'GAME';
+    $('coShow').textContent = crewCode || '····';
+    $('coHint').textContent = host
+      ? 'Your crew opens the game on their iPads, taps CO-OP and types this code.'
+      : Coop.online ? 'You are on board! The captain picks the mission and can change your job.' : 'Looking for the captain…';
+    $('coGo').textContent = host ? 'CHOOSE A MISSION' : 'GO TO THE COCKPIT';
+    const box = $('coCrew');
+    box.replaceChildren();
+    Coop.players.forEach(p => {
+      const job = Coop.JOBS[p.job], row = make('div', 'crewrow' + (p.on ? '' : ' away'));
+      const who = make('div', 'who');
+      who.append(make('b', '', `${job.icon} ${p.name}${p === me ? ' (you)' : ''}`),
+        make('span', '', p.on ? `${job.name}: ${job.does}` : 'lost the connection'));
+      row.append(who);
+      if (host && p !== me) {
+        Coop.FREE.forEach(j => {
+          const b = make('button', 'btn sm' + (p.job === j ? ' on' : ''), Coop.JOBS[j].name);
+          tap(b, () => Coop.setJob(p.id, j));
+          row.append(b);
+        });
+        const x = make('button', 'btn sm red hold', 'HOLD: REMOVE');
+        holdBtn(x, 700, () => Coop.remove(p.id));
+        row.append(x);
+      }
+      box.append(row);
+    });
+    for (let i = Coop.players.length; i < 4; i++) box.append(make('div', 'crewrow empty', 'EMPTY SEAT'));
+
+    if (!Coop.online) bar.append(make('b', 'seek', 'LOOKING FOR THE CAPTAIN…'));
+    Coop.players.forEach(p => {
+      const flies = p === Coop.holder, give = host && p !== me && p.on && me === Coop.holder;
+      const b = make(give ? 'button' : 'div', `crewchip${give ? ' btn hold' : ''}${flies ? ' flies' : ''}${p.on ? '' : ' away'}`);
+      b.append(make('b', '', `${flies ? '🕹️' : Coop.JOBS[p.job].icon} ${p.name}`), make('span', 'sub', !p.on ? 'not connected'
+        : Coop.offer === p.id ? 'asking…'
+        : give ? 'hold: give controls'
+        : flies ? 'has the controls'
+        : Coop.JOBS[p.job].name));
+      if (give) holdBtn(b, 700, () => Coop.offerTo(p.id));
+      bar.append(b);
+    });
+    bar.append(make('div', 'spacer'));
+    if (host && (me !== Coop.holder || Coop.offer)) {
+      const b = make('button', 'btn red big', me !== Coop.holder ? 'TAKE BACK CONTROL' : 'STOP ASKING');
+      tap(b, () => Coop.takeBack());
+      bar.append(b);
+    } else if (!host && Coop.flying) {
+      const b = make('button', 'btn a big', 'GIVE BACK CONTROLS');
+      tap(b, () => Coop.giveBack());
+      bar.append(b);
+    }
+    const c = make('button', 'btn sm', 'CREW');
+    tap(c, () => openHangar(true));
+    bar.append(c);
+  }
+
+  /* dim the buttons that belong to somebody else's job */
+  const LOCKS = Object.entries({
+    '#thr, [data-thr]': 'manualThrottle', '#engine': 'setEngine', '#ap': 'apToggle', '[data-mode]': 'apMode',
+    '#joy': 'joystick', '[data-att]': 'setAtt', '#altM, #altP, #spdM, #spdP': 'adjust', '#guard': 'toggleArm',
+    '#launch': 'startCountdown', '#cdhold': 'toggleCdHold', '#stage': 'stageSep', '#abort': 'abort',
+    '#airbrake': 'toggleAirbrake', '#retro': 'setRetro', '#gear': 'toggleGear', '#chute': 'deployChute',
+    '#ebrake': 'eBrake', '#goMars': 'goMars', '#dock': 'dockButton', '#sys .sw': 'toggleSys', '#powerAll': 'powerAll',
+    '#preheat': 'togglePreheat', '#refuel': 'refuel', '#warp button': 'setWarp', '#skip': 'skipCruise',
+    '#bay': 'toggleBay', '#armBot': 'toggleArmBot', '#sat': 'deploySat', '#flag': 'plantFlag', '#rock': 'grabRock',
+    '#rover': 'toggleRover'
+  }).map(([q, n]) => [[...document.querySelectorAll(q)], n]);
+
+  function updateCrew() {
+    LOCKS.forEach(([els, n]) => {
+      const no = !!Coop.can(n);
+      els.forEach(e => e.classList.toggle('notmine', no));
+    });
+    /* with an engineer on board, the pilot doesn't need the power and preheat panels */
+    document.body.classList.toggle('noeng', !!Coop.mode && Coop.flying && Coop.owner('ENGINEER') !== Coop.me);
+    $('reset').firstChild.textContent = Coop.mode === 'guest' ? 'HOLD: CREW LIST' : 'HOLD: NEW MISSION';
+  }
+
   /* ---------- engine rumble ---------- */
   function audioUpdate() {
     if (!A.rg) return;
@@ -1153,8 +1421,9 @@
 
   function frame(now) {
     const rdt = Math.min(.1, (now - last) / 1000);
+    Coop.pump(Math.min(1, (now - last) / 1000));
     last = now;
-    if ($('hangar').classList.contains('hidden')) acc = C.advance(acc + rdt * C.autoWarp());
+    if (Coop.mode !== 'guest' && $('hangar').classList.contains('hidden')) acc = C.advance(acc + rdt * C.autoWarp());
     Graphics.drawScene(rdt);
     Graphics.drawADI();
     Graphics.drawTraj();
