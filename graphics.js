@@ -55,6 +55,7 @@ const Graphics = (() => {
   let shake = 0;
   let vsc = 0;
   let flip = 1;
+  let side = 50; // which side of the steel ship faces us, degrees
   let evIdx = 0;
   let leftDesc = null;
   let satT = 0;
@@ -74,6 +75,7 @@ const Graphics = (() => {
     parkSL = false;
     vsc = 0;
     flip = 1;
+    side = 50;
     shake = 0;
     satT = 0;
     padSeen = false;
@@ -289,90 +291,263 @@ const Graphics = (() => {
         x.lineTo(15, y);
         x.stroke();
       });
-    },
-    ORB(x, s, t, fl) {
-      const hot = clamp((s.hull - 200) / 900, 0, 1);
-      poly(x, '#dfe4ea', [[-9, 58], [-27, 78], [-27, 85], [-9, 81]]);
-      poly(x, '#23272d', [[-25, 76], [-28, 78], [-28, 85], [-25, 85]]);
-      if (s.gear) {
-        x.strokeStyle = '#777';
-        x.lineWidth = 1.6;
-        x.beginPath();
-        x.moveTo(8, 18);
-        x.lineTo(15, 18);
-        x.moveTo(8, 62);
-        x.lineTo(15, 62);
-        x.stroke();
-        dot(x, '#111', 15, 18, 2.6);
-        dot(x, '#111', 15, 62, 3.2);
+    }
+  };
+
+  /* ---------- ships that look different from every side ----------
+     A point is [side, up, y]: side = towards a wing tip, up = away from the belly, y = down from the nose.
+     Rolling turns side and up around the nose, so the ship keeps its thickness from every angle. */
+  let rollNow = 0; // roll of the ship being drawn, radians: 0 = seen from the side, a quarter turn = seen from the top
+
+  function turned(r) {
+    const c = Math.cos(r), n = Math.sin(r);
+    return {
+      c, n, at: ([a, u, y]) => [a * n - u * c, y], depth: (a, u) => u * n + a * c
+    };
+  }
+
+  /* a rounded body. rows: [y, half width, top, belly]; dark: how far the black tiles reach around the belly, radians */
+  function roundBody(x, T, rows, dark, skin, tiles) {
+    const L = [], R = [], bl = [], br = [];
+    rows.forEach(([y, a, top, low]) => {
+      const m = (top - low) / 2, h = (top + low) / 2, X = -m * T.c, d = Math.hypot(h * T.c, a * T.n);
+      L.push([X - d, y]);
+      R.unshift([X + d, y]);
+      let p = 1e9, q = -1e9;
+      for (let i = -16; i <= 16; i++) { // the part of the belly that faces us
+        const o = Math.PI + i / 16 * dark, u = Math.cos(o), l = Math.sin(o);
+        if (u * a * T.n + l * h * T.c < -.02 * a) continue;
+        const X2 = X + l * a * T.n - u * h * T.c;
+        p = Math.min(p, X2);
+        q = Math.max(q, X2);
       }
-      [[-4, 80], [4, 80], [-8, 77]].forEach(p => bell(x, '#555', p[0], p[1], 2.6, 7));
-      x.fillStyle = '#f4f6f8';
+      if (p < q) {
+        bl.push([p, y]);
+        br.unshift([q, y]);
+      }
+    });
+    const path = L.concat(R);
+    poly(x, skin, path);
+    if (bl.length > 2) poly(x, tiles, bl.concat(br));
+    return { path, L, R, tiles: bl.concat(br) };
+  }
+
+  /* a thin flat piece (wing, tail, flap) with an edge, so it never vanishes */
+  function slab(x, T, c, pts, edge = 1.4) {
+    const P = pts.map(T.at);
+    poly(x, c, P);
+    x.strokeStyle = c;
+    x.lineWidth = edge;
+    x.lineJoin = 'round';
+    x.beginPath();
+    P.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p));
+    x.closePath();
+    x.stroke();
+  }
+
+  /* glowing hot belly during re-entry */
+  function hotBelly(x, T, B, hot) {
+    if (hot <= 0) return;
+    const col = a => `rgba(255,${120 + hot * 60 | 0},40,${hot * a})`;
+    if (B.tiles.length > 4) poly(x, col(.45), B.tiles);
+    const E = T.c >= 0 ? B.R : B.L, d = T.c >= 0 ? 2.5 : -2.5;
+    x.strokeStyle = col(.85 * Math.abs(T.c));
+    x.lineWidth = 5;
+    x.beginPath();
+    E.forEach(([X, Y], i) => i ? x.lineTo(X + d, Y) : x.moveTo(X + d, Y));
+    x.stroke();
+  }
+
+  const ORB_ROWS = [
+    [0, .6, -3, 4], [2, 3.4, -1, 6.4], [6, 5.6, 2, 7.6], [11, 7.4, 4.6, 8], [15, 8.3, 7.6, 8], [22, 9, 10, 8],
+    [40, 9, 10, 8], [60, 9, 10, 8], [82, 9, 10, 8]
+  ];
+
+  /* the Space Shuttle orbiter */
+  PART.ORB = (x, s, t) => {
+    const T = turned(rollNow), top = T.n >= 0, hot = clamp((s.hull - 200) / 900, 0, 1);
+    const wing = d => {
+      slab(x, T, top ? '#dfe4ea' : '#3a424c', [[d * 7, -4, 36], [d * 13, -5, 56], [d * 27, -5, 75], [d * 27, -5, 82], [d * 7, -5, 81]]);
+      slab(x, T, '#23272d', [[d * 7, -5, 82], [d * 27, -5, 82], [d * 26, -5, 84], [d * 7, -5, 84]], .6);
+    };
+    const tail = () => {
+      slab(x, T, '#dfe4ea', [[0, 9, 58], [0, 27, 78], [0, 27, 85], [0, 9, 81]]);
+      slab(x, T, '#23272d', [[0, 25, 77], [0, 28, 79], [0, 28, 85], [0, 25, 85]], .8);
+    };
+    const gear = () => {
+      if (!s.gear) return;
+      x.strokeStyle = '#777';
+      x.lineWidth = 1.6;
+      [[0, 18, 2.6], [-6, 62, 3.2], [6, 62, 3.2]].forEach(([a, y, r]) => {
+        const p = T.at([a, -7, y]), q = T.at([a, -15, y]);
+        x.beginPath();
+        x.moveTo(...p);
+        x.lineTo(...q);
+        x.stroke();
+        dot(x, '#111', q[0], q[1], r);
+      });
+    };
+    const near = T.c >= 0 ? 1 : -1;
+    [[0, 5, 79], [-4.5, -1, 80], [4.5, -1, 80]].forEach(p => bell(x, '#555', T.at(p)[0], p[2], 2.6, 7));
+    wing(-near);
+    if (top) gear(); else tail();
+    const B = roundBody(x, T, ORB_ROWS, 1.05, '#f4f6f8', '#3a424c');
+    /* black nose, cockpit windows and engine pods */
+    const face = o => Math.cos(o) * T.n + Math.sin(o) * T.c;
+    const skin = (o, y, a, top, low) => {
+      const m = (top - low) / 2, h = (top + low) / 2;
+      return T.at([Math.sin(o) * a, m + Math.cos(o) * h, y]);
+    };
+    for (let i = -3; i < 3; i++) {
+      const o = (i + .5) * .42;
+      if (face(o) < .12) continue;
+      const g = .035;
+      poly(x, cabinCol(t), [
+        skin(i * .42 + g, 11.5, 7.5, 5, 8), skin((i + 1) * .42 - g, 11.5, 7.5, 5, 8),
+        skin((i + 1) * .42 - g, 16.5, 8.5, 8, 8), skin(i * .42 + g, 16.5, 8.5, 8, 8)
+      ]);
+    }
+    [-1, 1].forEach(d => {
+      if (face(d * .7) < 0) return;
+      const p = T.at([d * 6, 8, 66]);
+      x.fillStyle = '#d5dbe2';
       x.beginPath();
-      x.moveTo(4, 0);
-      x.quadraticCurveTo(-5, 3, -8, 15);
-      x.lineTo(-10, 22);
-      x.lineTo(-10, 82);
-      x.lineTo(8, 82);
-      x.lineTo(8, 10);
-      x.quadraticCurveTo(8, 2, 4, 0);
+      x.ellipse(p[0], 73, 3.2, 9, 0, 0, TAU);
       x.fill();
-      x.fillStyle = '#1c2026';
-      x.beginPath();
-      x.moveTo(4, 0);
-      x.quadraticCurveTo(-1, 2, -2, 7);
-      x.quadraticCurveTo(3, 9, 4, 14);
-      x.lineTo(5, 82);
-      x.lineTo(8, 82);
-      x.lineTo(8, 10);
-      x.quadraticCurveTo(8, 2, 4, 0);
-      x.fill();
-      poly(x, '#c4ccd4', [[3, 34], [8, 46], [8, 80], [1, 80]]);
-      poly(x, '#1c2026', [[6, 40], [9.5, 50], [9.5, 80], [6, 80]]);
-      poly(x, '#e8ecf0', [[-10, 66], [-14, 72], [-14, 82], [-10, 82]]);
-      poly(x, cabinCol(t), [[-7, 13], [-3.5, 13], [-4.5, 18], [-9, 18]]);
+    });
+    /* cargo bay on the back */
+    const back = o => [skin(o, 26, 9, 10, 8), skin(o, 61, 9, 10, 8)];
+    const seen = [];
+    for (let i = -10; i <= 10; i++) if (face(i * .1) > 0) seen.push(back(i * .1));
+    if (seen.length > 1) {
+      const area = seen.map(p => p[0]).concat(seen.map(p => p[1]).reverse());
       if (s.bay) {
-        box(x, '#3a3f46', -10, 26, 5, 36);
-        x.strokeStyle = '#f4f6f8';
-        x.lineWidth = 1.6;
-        x.beginPath();
-        x.moveTo(-10, 26);
-        x.lineTo(-17, 28);
-        x.lineTo(-17, 60);
-        x.lineTo(-10, 62);
-        x.stroke();
-        if (s.sat && !s.arm) SATD(x, -9, 46, .55, 0);
-        if (s.arm) {
-          x.strokeStyle = '#fff';
-          x.lineWidth = 1.4;
-          x.beginPath();
-          x.moveTo(-10, 28);
-          x.lineTo(-24, 34);
-          x.lineTo(-30, 46);
-          x.stroke();
-          dot(x, '#d22', -24, 34, 1.4);
-          if (s.sat) SATD(x, -32, 50, .7, 0);
-        }
+        poly(x, '#3a3f46', area);
       } else {
-        label(x, 'ER-47', 44, 5.5, -6.6, fl);
-        x.save();
-        x.translate(-3, 60);
-        if (fl < 0) x.scale(-1, 1);
-        x.rotate(-Math.PI / 2);
-        if (logoEl.complete && logoEl.naturalWidth) x.drawImage(logoEl, -6, -3.6, 11, 7.6);
-        x.restore();
-      }
-      if (hot > 0) {
-        x.strokeStyle = `rgba(255,${120 + hot * 60 | 0},40,${hot * .85})`;
-        x.lineWidth = 5;
+        x.strokeStyle = '#aab4be';
+        x.lineWidth = .6;
         x.beginPath();
-        x.moveTo(-2, -2);
-        x.quadraticCurveTo(13, 0, 13, 14);
-        x.lineTo(13, 82);
+        area.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p));
+        x.closePath();
+        if (face(0) > .05) {
+          x.moveTo(...skin(0, 26, 9, 10, 8));
+          x.lineTo(...skin(0, 61, 9, 10, 8));
+        }
         x.stroke();
       }
     }
+    if (s.bay) {
+      [-near, near].forEach(d => slab(x, T, '#e8ecf0', [[d * 8, 6, 26], [d * 17, 11, 27], [d * 17, 11, 60], [d * 8, 6, 61]], 1));
+      if (s.docked || C.nearStation() || !s.sat && !s.satOut) { // the docking ring stands up out of the bay
+        const p = T.at([0, 13, 32]);
+        x.save();
+        x.translate(p[0], p[1]);
+        x.scale(.35 + .65 * Math.abs(T.c), 1);
+        box(x, '#9aa3ad', -4, -4, 8, 8);
+        box(x, '#e8b64a', -5 * near, -5, 2, 10);
+        x.restore();
+      } else if (s.sat && !s.arm && T.n > -.4) {
+        SATD(x, T.at([0, 8, 46])[0], 46, .55, 0);
+      }
+      if (s.arm) {
+        x.strokeStyle = '#fff';
+        x.lineWidth = 1.4;
+        x.beginPath();
+        x.moveTo(...T.at([3, 9, 28]));
+        x.lineTo(...T.at([10, 24, 34]));
+        x.lineTo(...T.at([6, 30, 46]));
+        x.stroke();
+        dot(x, '#d22', ...T.at([10, 24, 34]), 1.4);
+        if (s.sat) SATD(x, ...T.at([6, 32, 50]), .7, 0);
+      }
+    } else if (Math.abs(T.c) > .3 && T.n > -.4) {
+      x.save();
+      x.translate(-4 * T.c, 48);
+      x.scale(T.c, near); // upside down when the ship is
+      label(x, 'ER-47', -4, 5.5, 0, 1);
+      x.translate(1, 12);
+      x.rotate(-Math.PI / 2);
+      if (logoEl.complete && logoEl.naturalWidth) x.drawImage(logoEl, -6, -3.6, 11, 7.6);
+      x.restore();
+    }
+    hotBelly(x, T, B, hot);
+    if (top) tail(); else gear();
+    wing(near);
   };
+
+  /* polished steel */
+  function steel(x, r) {
+    const g = x.createLinearGradient(-r, 0, r, 0);
+    g.addColorStop(0, '#7f8890');
+    g.addColorStop(.28, '#f2f5f7');
+    g.addColorStop(.5, '#b9c1c8');
+    g.addColorStop(.72, '#dfe5e9');
+    g.addColorStop(1, '#6d757d');
+    return g;
+  }
+
+  /* the steel ship: nose cone, four flaps, black heat tiles on the belly */
+  const S1_ROWS = [
+    [0, 1, 1, 1], [3, 4, 4, 4], [8, 7, 7, 7], [15, 9.8, 9.8, 9.8], [24, 11.6, 11.6, 11.6], [32, 12, 12, 12],
+    [70, 12, 12, 12], [106, 12, 12, 12]
+  ];
+  PART.S1 = (x, s, t) => {
+    const T = turned(rollNow), hot = clamp(((s.hull || 0) - 200) / 900, 0, 1), near = T.c >= 0 ? 1 : -1;
+    const flaps = d => {
+      const c = T.n >= 0 ? '#aeb7bf' : '#3a424c';
+      slab(x, T, c, [[d * 9, 1, 13], [d * 17, 1, 20], [d * 18, 1, 29], [d * 11, 1, 31]]);
+      slab(x, T, c, [[d * 11, 1, 76], [d * 23, 1, 90], [d * 23, 1, 105], [d * 11, 1, 106]]);
+    };
+    [-7, 0, 7].forEach(o => bell(x, s.engOK && s.engOK[0] === false ? '#ff3b3b' : '#33383f', o, 105, 3, 7));
+    if (s.gear) [-9, -3, 3, 9].forEach(o => box(x, '#555c63', o - 1, 105, 2, 11));
+    flaps(-near);
+    const B = roundBody(x, T, S1_ROWS, Math.PI / 2, steel(x, 12), '#343b44');
+    x.strokeStyle = 'rgba(60,70,80,.35)';
+    x.lineWidth = .5;
+    [40, 52, 64, 76, 88, 100].forEach(y => {
+      x.beginPath();
+      x.moveTo(-12, y);
+      x.lineTo(12, y);
+      x.stroke();
+    });
+    if (T.n > -.2) { // name and windows on the shiny side
+      const X = -6 * T.c;
+      x.save();
+      x.translate(X, 0);
+      x.scale(.45 + .55 * Math.abs(T.n), 1);
+      [-4.5, 0, 4.5].forEach(o => dot(x, cabinCol(t), o, 24, 1.5));
+      label(x, 'ST-33', 46, 6, 0, 1);
+      if (logoEl.complete && logoEl.naturalWidth) x.drawImage(logoEl, -7, 56, 14, 9.5);
+      x.restore();
+    }
+    hotBelly(x, T, B, hot);
+    flaps(near);
+  };
+
+  /* its giant booster, with grid fins and the open ring for hot staging */
+  PART.S0 = (x, s) => {
+    for (let i = -10; i <= 10; i += 2.5) bell(x, '#33383f', i, 154, 1.5, 5);
+    box(x, steel(x, 12), -12, 0, 24, 155);
+    for (let i = -10; i <= 8; i += 4.6) box(x, '#22272c', i, 1.5, 2.8, 5);
+    box(x, '#8a939b', -12, 8, 24, 1);
+    [-1, 1].forEach(d => {
+      box(x, '#5d666e', d > 0 ? 12 : -19, 13, 7, 8);
+      x.strokeStyle = '#2b3036';
+      x.lineWidth = .6;
+      x.strokeRect(d > 0 ? 13 : -18, 14, 5, 6);
+      poly(x, '#8a939b', [[d * 12, 120], [d * 14.5, 126], [d * 14.5, 152], [d * 12, 154]]);
+    });
+    x.strokeStyle = 'rgba(60,70,80,.35)';
+    x.lineWidth = .5;
+    for (let y = 26; y < 150; y += 13) {
+      x.beginPath();
+      x.moveTo(-12, y);
+      x.lineTo(12, y);
+      x.stroke();
+    }
+    label(x, 'EZ SPACE', 70, 5, 0, 1);
+  };
+
   /* the satellite rocket's cargo module: doors, satellite and robot arm */
   PART.CM = (x, s, t, fl) => {
     poly(x, '#d5dbe2', [[-12, 0], [12, 0], [15, 5], [-15, 5]]);
@@ -550,7 +725,8 @@ const Graphics = (() => {
     SL84: { part: [0, 1, 2, 3, 4, 5], w: [15, 12, 5, 4, 3.5], len: [130, 70, 55, 36, 26], blue: [0, 1, 1, 1, 1], side: 13 },
     XM90: { part: ['X0', 'X1', 'X2', 'X3', 5], w: [17, 12, 7, 8], len: [150, 70, 70, 60], blue: [0, 1, 1, 1], side: 15 },
     SL47: { part: [0, 1, 'CM', 5], w: [15, 12, 7], len: [130, 70, 34], blue: [0, 1, 1], side: 14 },
-    SH12: { part: ['H0', 'HC'], w: [6], len: [80], blue: [1], side: 10 }
+    SH12: { part: ['H0', 'HC'], w: [6], len: [80], blue: [1], side: 10 },
+    ST33: { part: ['S0', 'S1'], w: [12, 9], len: [170, 60], blue: [1, 1], side: 12 }
   };
   const pkey = (V, st) => LOOK[V.id] ? LOOK[V.id].part[st] : st;
 
@@ -646,18 +822,22 @@ const Graphics = (() => {
 
   const HT = {
     X0: 99, X1: 39, X2: 36, X3: 51, TOWER: 26, 5: 26, 4: 18, 3: 19, SHROUD: 40, 2: 38, 1: 53, 0: 86,
-    CM: 46, H0: 90, HC: 25
+    CM: 46, H0: 90, HC: 25, S0: 159, S1: 112
   };
+
+  /* tank, boosters and orbiter around the middle of the stack, the farthest away first */
+  function shuttleStack(s) {
+    const c = Math.cos(rollNow), n = Math.sin(rollNow), all = [[0, 'ET', 3 * c, 0], [21 * n - .01, 'ORB', -21 * c, 54]];
+    if (s.boost.on) all.push([-13 * c, 'SRB', 3 * c - 13 * n, 24], [13 * c + .02, 'SRB', 6 * c + 13 * n, 26]);
+    return all.sort((a, b) => a[0] - b[0]).map(a => a.slice(1));
+  }
 
   function layout(s, V) { // [part, x, y] with y from the top of the ship
     if (V.id === 'ER47') {
       return s.stage === 0
         ? {
           h: 150,
-          p: [
-            ...(s.boost.on ? [['SRB', 3, 24]] : []), ['ET', 3, 0], ['ORB', -21, 54],
-            ...(s.boost.on ? [['SRB', 6, 26]] : [])
-          ]
+          p: shuttleStack(s)
         }
         : { h: 88, p: [['ORB', 0, 0]] };
     }
@@ -688,7 +868,9 @@ const Graphics = (() => {
     return { h: y, p };
   }
 
-  function drawShip(x, s, V, t, fl) { // origin at the ship's middle, nose up
+  function drawShip(x, s, V, t, roll = 0) { // origin at the ship's middle, nose up
+    rollNow = roll;
+    const fl = 1, rc = Math.cos(roll), rn = Math.sin(roll);
     const L = layout(s, V);
     const top = -L.h / 2;
     const vac = s.body === 'MOON' || s.body === 'SUN'
@@ -710,13 +892,13 @@ const Graphics = (() => {
       }
       if (s.boostFrac > 0) [-25.5, 25.5].forEach(X => flame(x, X, L.h - 2, 6, 110 * (1 + vac * .6), vac));
     } else if (s.stage === 0) {
-      if (tf > 0) flame(x, -21, 140, 6, (20 + 40 * tf) * (1 + vac * .5), vac * .6, 1);
+      if (tf > 0) flame(x, -21 * rc, 140, 6, (20 + 40 * tf) * (1 + vac * .5), vac * .6, 1);
       if (s.boostFrac > 0) {
-        flame(x, 3, 146, 7, 150 * (1 + vac * .5), vac);
-        flame(x, 6, 148, 7, 150 * (1 + vac * .5), vac);
+        flame(x, 3 * rc - 13 * rn, 146, 7, 150 * (1 + vac * .5), vac);
+        flame(x, 6 * rc + 13 * rn, 148, 7, 150 * (1 + vac * .5), vac);
       }
     } else if (tf > 0) {
-      flame(x, -11, 82, 3, 26 * tf + 8, 1, 1);
+      [-5, 5].forEach(a => flame(x, a * rn - 9 * rc, 82, 2.4, 26 * tf + 8, 1, 1)); // the two pods beside the tail
     }
     L.p.forEach(([k, X, Y]) => {
       x.save();
@@ -726,16 +908,16 @@ const Graphics = (() => {
     });
     if (s.airbrake) {
       if (V.id === 'ER47') {
-        poly(x, '#ddd', [[-27, L.h - 10], [-36, L.h - 2], [-27, L.h - 4]]);
-      } else {
+        poly(x, '#ddd', [[-27 * rc, L.h - 10], [-36 * rc, L.h - 2], [-27 * rc, L.h - 4]]);
+      } else if (!V.flop) {
         box(x, '#555', -24, L.h * .3, 9, 5);
         box(x, '#555', 15, L.h * .3, 9, 5);
       }
     }
     if (s.sys.lights && Math.sin(t * 6) > 0) {
       const K = LOOK[V.id], side = !K ? 9 : V.id === 'SL84' && s.stage > 2 ? 7 : K.side;
-      dot(x, '#ff3030', K ? -side : -10, L.h * .45, 2);
-      dot(x, '#30ff60', K ? side : 8, L.h * .45, 2);
+      dot(x, '#ff3030', K ? -side : -10 * rc, L.h * .45, 2);
+      dot(x, '#30ff60', K ? side : 8 * rc, L.h * .45, 2);
     }
     if (s.retroOn) {
       x.fillStyle = 'rgba(255,255,255,.8)';
@@ -759,7 +941,7 @@ const Graphics = (() => {
       flame(x, -5, top, 3, 60, .3);
       flame(x, 5, top, 3, 60, .3);
     }
-    if (V.id !== 'ER47' && s.stage === V.stages.length - 1 && s.hull > 300) {
+    if (V.id !== 'ER47' && !V.flop && s.stage === V.stages.length - 1 && s.hull > 300) {
       x.strokeStyle = `rgba(255,150,50,${clamp((s.hull - 300) / 700, 0, .9)})`;
       x.lineWidth = 6;
       x.beginPath();
@@ -886,7 +1068,7 @@ const Graphics = (() => {
     vsc += (want - vsc) * Math.min(1, dt * 1.5);
     const sc = vsc;
     const flat = orb && (s.rollout || s.done || alt < 1500);
-    const off = (flat ? 18 : L.h / 2 + (s.stage === 3 && s.gear && !sh ? (V.reuse ? 7 : 5) : 0)) * sc;
+    const off = (flat ? 18 : L.h / 2 + (V.flop && s.gear ? 4 : s.stage === 3 && s.gear && !sh ? (V.reuse ? 7 : 5) : 0)) * sc;
     const cx0 = w / 2;
     if (s.padAbort && !padSeen) { // the capsule leaves from the top of the rocket, wherever that is on screen
       padSeen = true;
@@ -1076,7 +1258,7 @@ const Graphics = (() => {
       basketT = -1;
       return;
     }
-    const x0 = w / 2 - 84, y0 = gy - h * .6, x1 = Math.max(26, w * .05), y1 = gy - 8;
+    const x0 = w / 2 - (f.sh ? 84 : 60), y0 = gy - h * .6, x1 = Math.max(26, w * .05), y1 = gy - 8;
     x.strokeStyle = '#d5dbe2';
     x.lineWidth = 1.5;
     x.beginPath();
@@ -1258,7 +1440,7 @@ const Graphics = (() => {
       x.save();
       x.translate(lander, gy - (L.h / 2 + (V.reuse ? 7 : 5)) * z);
       x.scale(z, z);
-      drawShip(x, s, V, t, 1);
+      drawShip(x, s, V, t);
       x.restore();
       if (s.flag) {
         box(x, '#ddd', px(7), gy - 60, 2.5, 60);
@@ -1400,16 +1582,112 @@ const Graphics = (() => {
     }
   }
 
+  /* ---------- the space station ---------- */
+  function drawStation(f) {
+    const { x, h, s, V, t, sc, cx0, cy, L, pxm } = f;
+    if (!V.port || !s.launched || s.done || s.body !== 'EARTH' || !C.cargoStage()) return;
+    const p = C.rel(), far = Math.hypot(p.x, p.y);
+    if (far > 40000) return;
+    /* true size at the port; farther away it shrinks and stays near the edge of the picture */
+    const k = 1 / (1 + far / 40), edge = h * (V.port[0] ? .24 : .33);
+    const px = far > 0 ? edge * (1 - Math.exp(-far * pxm / edge)) / far : 0;
+    const back = V.port[0] !== 0;
+    const X = cx0 - p.x * px + (back ? L.h / 2 * sc : 12 * sc), Y = cy + p.y * px - (back ? 0 : 17 * sc);
+    const u = h / 360 * .95 * Math.max(.03, k);
+    x.save();
+    x.translate(X, Y);
+    x.scale(u, u);
+    if (!back) x.translate(-62, -34); // the Shuttle uses the port underneath
+    const glow = .6 + .4 * Math.sin(t * 3);
+    box(x, '#9aa3ad', -6, -46, 236, 5); // the long truss, with its solar wings
+    for (let i = 0; i < 236; i += 12) box(x, '#6d757d', -6 + i, -46, 1.5, 5);
+    [8, 40, 176, 208].forEach(q => {
+      box(x, '#c9ced6', q + 6, -56, 2, 12);
+      [0, 8].forEach(o => {
+        box(x, '#b8862e', q + o, -150, 7, 96);
+        for (let y = -149; y < -56; y += 7) box(x, '#24427f', q + o + .8, y, 5.4, 5.6);
+      });
+    });
+    [92, 128].forEach(q => { // white radiators
+      box(x, '#eef2f6', q, -84, 16, 38);
+      for (let y = -80; y < -48; y += 6) box(x, '#c4ccd4', q, y, 16, 1);
+    });
+    box(x, '#9aa3ad', 110, -42, 6, 30);
+    const mod = (a, b, r, c = '#dfe4ea') => {
+      const g = x.createLinearGradient(0, -r, 0, r);
+      g.addColorStop(0, '#fff');
+      g.addColorStop(.45, c);
+      g.addColorStop(1, '#7d8690');
+      x.fillStyle = g;
+      x.beginPath();
+      x.roundRect(a, -r, b - a, r * 2, 3);
+      x.fill();
+    };
+    mod(0, 6, 7, '#e8b64a');
+    mod(5, 46, 12);
+    mod(45, 50, 8, '#9aa3ad');
+    mod(49, 76, 14, '#d9c9a0');
+    mod(75, 80, 8, '#9aa3ad');
+    mod(79, 150, 13);
+    mod(149, 154, 8, '#9aa3ad');
+    mod(153, 196, 12);
+    mod(195, 203, 7, '#9aa3ad');
+    box(x, '#b9c1c8', 56, 12, 12, 16); // the port underneath
+    box(x, '#e8b64a', 54, 28, 16, 6);
+    [16, 28, 94, 108, 122, 136, 166, 180].forEach(q => dot(x, cabinCol(t) === '#183a55' ? '#ffe9a8' : cabinCol(t), q, -1, 2.6));
+    x.fillStyle = '#1a2bd6';
+    x.font = '800 6.5px ui-monospace,monospace';
+    x.textAlign = 'center';
+    x.fillText('EZ SPACE STATION', 114, 10);
+    dot(x, `rgba(255,60,60,${glow})`, -6, -44, 2.4);
+    dot(x, `rgba(60,255,110,${glow})`, 230, -44, 2.4);
+    x.restore();
+    if (far > 250) {
+      x.strokeStyle = '#3fd0ff';
+      x.lineWidth = 1.5;
+      x.strokeRect(X - 16, Y - 20, 44, 30);
+      x.fillStyle = '#3fd0ff';
+      x.font = '700 11px ui-monospace,monospace';
+      x.textAlign = 'center';
+      x.fillText(`STATION ${fmtAlt(far)}`, X + 6, Y - 26);
+    }
+  }
+
+  /* what a pilot needs for docking: distance, speed and how far off centre */
+  function drawDockGauge(f) {
+    const { x } = f;
+    if (!C.nearStation()) return;
+    const q = C.docking(), ok = '#3dff8a', bad = '#ff5a4a', D = C.DOCK, up = C.V.port[0] !== 0;
+    const slow = q.close <= Math.max(D.speed, q.d / 14), mid = Math.abs(q.side) <= D.side;
+    const left = q.d > 0, X = 10, Y = 40;
+    x.fillStyle = 'rgba(6,14,22,.78)';
+    x.beginPath();
+    x.roundRect(X, Y, 206, 74, 8);
+    x.fill();
+    x.textAlign = 'left';
+    x.font = '700 12px ui-monospace,monospace';
+    x.fillStyle = '#fff';
+    x.fillText(left ? `TO PORT  ${q.d.toFixed(q.d < 100 ? 1 : 0)} m` : 'PAST THE PORT!', X + 10, Y + 19);
+    x.fillStyle = slow ? ok : bad;
+    x.fillText(`SPEED    ${q.close.toFixed(2)} m/s${slow ? '' : ' SLOW!'}`, X + 10, Y + 37);
+    /* the arrow shows which way to fly. side +: we are above the rear port, or behind the lower port */
+    const o = up ? (q.side > 0 ? '▼' : '▲') : (q.side > 0 ? '▶' : '◀');
+    x.fillStyle = mid ? ok : '#ffb020';
+    x.fillText(mid ? 'CENTRED  ✓' : `${o} ${Math.abs(q.side).toFixed(1)} m OFF`, X + 10, Y + 55);
+    x.fillStyle = '#8ba0b4';
+    x.font = '600 10px ui-monospace,monospace';
+    x.fillText(`dock slower than ${D.speed} m/s`, X + 10, Y + 68);
+  }
+
   /* the ship, its smoke and dust, and its parachutes */
   function drawFlyingShip(f, dt) {
-    const { x, s, V, t, alt, mars, earth, land, sh, orb, flat, pow, L, sc, cx0, cy, gy } = f;
+    const { x, s, V, t, alt, mars, earth, land, sh, flat, pow, L, sc, cx0, cy, gy } = f;
     if (s.done === 'LOST') return;
     const ft = sh && s.stage === 0 && s.launched && alt > 400 ? -1 : 1;
     flip += clamp(ft - flip, -dt * .7, dt * .7);
-    const sgn = flip < 0 ? -1 : 1;
-    const fx = sh
-      ? (orb && !flat ? .5 + .5 * Math.cos(s.roll * D2R) : sgn * Math.max(.18, Math.abs(flip)))
-      : 1;
+    const falling = V.flop && s.stage === 1 && s.launched && !s.done && !s.flags.flip && s.vy < 0 && s.ap.mode === 'HOME';
+    side += clamp((falling ? 12 : 50) - side, -dt * 25, dt * 25); // the steel ship shows its belly side when it falls
+    const roll = (sh ? 12 + (1 - flip) * 90 + (flat ? 0 : s.roll) : side + s.roll) * D2R;
     if (pow > 0 && earth && alt < 14000 && Math.random() < .9) {
       const a = (90 - s.pitch) * D2R, b = (L.h / 2 + 60) * sc;
       particles.push({
@@ -1436,9 +1714,16 @@ const Graphics = (() => {
     x.save();
     x.translate(cx0, cy);
     x.rotate((90 - s.pitch) * D2R);
-    x.scale(sc * fx, sc);
-    drawShip(x, s, V, t, sgn);
+    x.scale(sc, sc);
+    drawShip(x, s, V, t, roll);
     x.restore();
+    if (s.prox) { // little puffs from the small thrusters
+      [[s.prox.ax, -1, 0, L.h / 2], [s.prox.ay, 0, 1, 12]].forEach(([a, px, py, o]) => {
+        if (Math.abs(a) < .04) return;
+        const k = Math.sign(a) * (o * sc + 6 + Math.random() * 6), r = 3 + Math.min(6, Math.abs(a) * 9);
+        dot(x, 'rgba(255,255,255,.75)', cx0 + px * k, cy + py * k, r);
+      });
+    }
     if (!sh && s.chute === 'OPEN') {
       const T = cy - L.h / 2 * sc, big = alt < 1800 ? 1 : .45;
       x.strokeStyle = '#ddd';
@@ -1534,7 +1819,11 @@ const Graphics = (() => {
       x.fillStyle = '#fff';
       x.shadowColor = '#000';
       x.shadowBlur = 8;
-      x.fillText(`DAY ${Math.floor((s.time - s.wait.t0) / 86400)}`, w / 2, 46);
+      x.fillText(
+        s.time < s.wait.full
+          ? `REFUELLING ${Math.floor((s.time - s.wait.t0) / (s.wait.full - s.wait.t0) * 100)}%`
+          : `DAY ${Math.floor((s.time - s.wait.t0) / 86400)}`, w / 2, 46
+      );
       x.shadowBlur = 0;
       x.font = '800 13px ui-monospace,monospace';
       x.fillText('FILLING THE TANKS', w / 2, 66);
@@ -1584,6 +1873,7 @@ const Graphics = (() => {
       satT += dt;
       SATD(x, cx0 - (40 + satT * 7) * 1.6, cy - 40 - satT * 4, 1.8, satT * .15);
     }
+    drawStation(f);
     drawFlyingShip(f, dt);
     drawParticles(x, dt);
     x.globalAlpha = 1;
@@ -1591,6 +1881,7 @@ const Graphics = (() => {
     explode(f);
     if (s.launched && s.met < 4 && pow > 0) shake = Math.max(shake, .4);
     cabinTint(f, dt);
+    drawDockGauge(f);
     drawCaptions(f);
   }
 
@@ -2011,6 +2302,21 @@ const Graphics = (() => {
     });
     x.stroke();
     const [rx, ry] = P(s.phi, R + s.alt);
+    if (C.V.port && !moon && s.launched) { // the space station and its orbit
+      const [a, c] = P(C.staPhi(s.time), R + C.STATION.alt);
+      x.strokeStyle = '#3dff8a55';
+      x.lineWidth = 1;
+      x.beginPath();
+      x.arc(cx, cy, (R + C.STATION.alt) * k, 0, TAU);
+      x.stroke();
+      box(x, '#3dff8a', a - 4, c - 1.5, 8, 3);
+      box(x, '#3dff8a', a - 1.5, c - 4, 3, 8);
+      if (!s.docked) {
+        x.fillStyle = '#3dff8a';
+        x.textAlign = a > cx ? 'left' : 'right';
+        x.fillText('STATION', a + (a > cx ? 8 : -8), c + 3);
+      }
+    }
     dot(x, '#ffb020', rx, ry, 4);
     x.fillStyle = '#8ba0b4';
     x.textAlign = 'left';
@@ -2031,12 +2337,12 @@ const Graphics = (() => {
       stage: 0, boost: { on: !!V.boost, fuel: 1 }, tower: V.tower > 0, engOK: [], sys: {}, alt: 0, hull: 15,
       thrustFrac: 0, boostFrac: 0
     };
-    const k = Math.min((r.height - 14) / layout(s, V).h, r.width / (V.id === 'ER47' ? 64 : 68));
+    const k = Math.min((r.height - 14) / layout(s, V).h, r.width / (V.id === 'ER47' ? 64 : V.flop ? 48 : 68));
     x.translate(r.width / 2 + (V.id === 'ER47' ? 12 * k : 0), r.height / 2);
     x.scale(k, k);
     const L = view.landLights;
     view.landLights = false;
-    drawShip(x, s, V, 0, 1);
+    drawShip(x, s, V, 0, V.flop ? .87 : .2);
     view.landLights = L;
   }
 

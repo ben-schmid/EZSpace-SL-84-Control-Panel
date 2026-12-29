@@ -91,6 +91,68 @@ test('SL84 countdown stops first, second abort escapes', () => {
   return !C.abort() && C.S.cd === null && !C.S.launched && !C.abort() && C.S.launched && land('EARTH');
 });
 
+/* the space station */
+const docked = () => fly(S => S.docked, 1500);
+const atPort = ship => { C.reset(ship, 'DOCKPRAC'); C.powerAll(); left = 0; };
+for (const ship of ['SL47', 'ER47']) {
+  for (const a of [1, 3]) test(`${ship} to the station and home, run ${a}`, () => { launch(ship, 'STATION'); return docked() && goHome(); });
+  for (const a of [0, 0.6, 1.4, 2.2, 3, 3.8, 4.6, 5.4, 6.2]) test(`${ship} orbit first, then the station at ${a}, and home`, () => {
+    launch(ship, 'ORBIT'); C.S.sta0 = a;
+    return inOrbit() && engage('DOCK') && docked() && goHome();
+  });
+  test(`${ship} docks, undocks, docks again`, () => {
+    atPort(ship); C.apToggle();
+    if (!docked() || C.dockButton() || C.S.docked) return false;
+    for (let i = 0; i < 300; i++) C.advance(0.1);
+    return !C.dockButton() && docked() && goHome();
+  });
+  test(`${ship} autopilot off and on during the approach`, () => {
+    launch(ship, 'STATION');
+    if (!fly(S => S.ap.stage === 'ARC', 1500)) return false;
+    C.apOff(); for (let i = 0; i < 600; i++) C.advance(1); C.apToggle();
+    return docked() && goHome();
+  });
+  test(`${ship} docks by hand with the joystick`, () => {
+    atPort(ship);
+    const clamp = (v, m) => Math.max(-m, Math.min(m, v)), [px, py] = C.V.port;
+    for (let i = 0; i < 9000 && !C.S.docked; i++) {
+      const p = C.rel(), lined = Math.abs(C.docking().side) < 1;
+      const wx = px ? (lined ? clamp(-p.x / 20, 1) - 0.2 * px : 0) : clamp(-p.x / 20, 1);
+      const wy = py ? (lined ? clamp(-p.y / 20, 1) - 0.2 * py : 0) : clamp(-p.y / 20, 1);
+      C.S.joy = { x: clamp((wx - p.u) * 2, 1), y: clamp((wy - p.v) * 2, 1), active: true };
+      C.advance(0.04);
+    }
+    C.S.joy = { x: 0, y: 0, active: false };
+    return C.S.docked;
+  });
+  test(`${ship} rams the port and only bounces`, () => {
+    atPort(ship); C.S.joy = { x: -C.V.port[0], y: -C.V.port[1], active: true };
+    for (let i = 0; i < 3000; i++) C.advance(0.04);
+    C.S.joy = { x: 0, y: 0, active: false };
+    return !C.S.docked && C.S.done === null && C.S.bumpT > 0 && engage('DOCK') && docked();
+  });
+  test(`${ship} abort at the station`, () => { atPort(ship); C.apToggle(); return docked() && !C.abort() && land('EARTH'); });
+}
+
+/* the steel rocket */
+test('ST33 orbit and home, the tower catches the booster', () => {
+  launch('ST33', 'ORBIT');
+  return inOrbit() && C.S.fuel[0] > 0 && goHome() && C.S.catchT === 0 && C.S.gear;
+});
+test('ST33 to 500 km and home', () => { launch('ST33', 'ORBIT'); C.S.ap.alt = 500; return inOrbit() && goHome(); });
+test('ST33 come home during the climb', () => { launch('ST33', 'ORBIT'); return fly(S => S.met > 60, 300) && goHome(); });
+test('ST33 belly flop practice', () => { C.reset('ST33', 'FLOPPRAC'); left = 0; C.apToggle(); return land('EARTH') && C.S.maxG < 6; });
+for (const t of [3, 20, 60, 100, 140, 200, 300, 450]) test(`ST33 abort at T+${t}s`, () => {
+  launch('ST33', 'ORBIT');
+  return fly(S => S.met > t, 900) && !C.abort() && land('EARTH');
+});
+test('ST33 pad evacuation, then a normal launch', () => {
+  C.reset('ST33', 'ORBIT');
+  if (C.abort() || C.S.launched) return false;
+  launch('ST33', 'ORBIT');
+  return inOrbit();
+});
+
 /* the rover */
 const explore = () => fly(S => { if (S.rover && Math.abs(S.rover.v) < 0.3) C.grabRock(); return !!S.roverDone; }, 900);
 for (const [ship, mission] of [['SL84', 'ROVERMOON'], ['XM90', 'ROVERMARS']])
@@ -118,6 +180,28 @@ const minutes = (body) => {
 };
 test('the Moon takes about 10 minutes', () => { launch('SL84', 'MOON'); const m = minutes('MOON'); return m > 9 && m < 11; });
 test('Mars takes about 20 minutes', () => { launch('XM90', 'MARS'); const m = minutes('MARS'); return m > 19 && m < 21; });
+
+for (const ship of ['SL47', 'ER47']) test(`${ship} reaches the station in under 13 minutes`, () => {
+  let t = 0;
+  launch(ship, 'STATION');
+  return fly(S => { if (S.launched) t += FRAME; return S.docked; }, 1500) && t < 13 * 60;
+});
+
+for (const [ship, mission, body] of [['XM90', 'ROVERMOON', 'MOON'], ['XM90', 'ROVERMARS', 'MARS']])
+  test(`refuelling on ${body} takes one minute, then flies home`, () => {
+    C.reset(ship, mission); left = 0;
+    if (C.S.rover) C.toggleRover();
+    if (!fly(S => !S.rover, 300) || C.refuel()) return false;
+    let t = 0;
+    const full = fly(S => { t += FRAME; return !S.wait; }, 200) && C.S.fuel[3] === C.V.stages[3].fuel;
+    return full && t > 58 && t < 62 && goHome();
+  });
+test('coming home from mars: a minute of refuelling, then a short wait for the planets', () => {
+  C.reset('XM90', 'ROVERMARS'); left = 0; C.toggleRover();
+  if (!fly(S => !S.rover, 300) || !engage('HOME')) return false;
+  let t = 0;
+  return fly(S => { if (S.wait) t += FRAME; return S.ready; }, 300) && t > 58 && t < 80 && land('EARTH');
+});
 
 /* skipping the cruise must land just as safely, and save most of the wait */
 const skipped = body => {
@@ -147,6 +231,21 @@ const says = m => typeof m === 'string' && m.length > 0;
 test('refuses: shuttle to moon or mars', () => { C.reset('ER47', 'ORBIT'); return says(C.apMode('MOON')) && says(C.apMode('MARS')); });
 test('refuses: SL84 straight to mars', () => { C.reset('SL84', 'ORBIT'); return says(C.apMode('MARS')); });
 test('refuses: small rockets to moon or mars', () => ['SL47', 'SH12'].every(s => { C.reset(s, 'ORBIT'); return says(C.apMode('MOON')) && says(C.apMode('MARS')); }));
+test('refuses: other ships to the station', () => ['SL84', 'XM90', 'SH12', 'ST33'].every(s => { C.reset(s, 'ORBIT'); return says(C.apMode('DOCK')); }));
+test('refuses: steel ship to moon or mars, and parachutes', () => {
+  C.reset('ST33', 'FLOPPRAC');
+  return says(C.apMode('MOON')) && says(C.apMode('MARS')) && says(C.deployChute());
+});
+test('refuses: engines, staging and bay doors while docked', () => {
+  C.reset('ER47', 'DOCKPRAC'); left = 0; C.apToggle();
+  return docked() && says(C.setEngine(true)) && says(C.stageSep()) && says(C.toggleBay()) && says(C.apMode('DOCK'));
+});
+test('refuses: shuttle docking with closed doors', () => {
+  C.reset('ER47', 'DOCKPRAC'); C.toggleBay(); C.S.joy = { x: 0.1, y: 1, active: true };
+  for (let i = 0; i < 1500; i++) C.advance(0.04);
+  C.S.joy = { x: 0, y: 0, active: false };
+  return !C.S.docked && C.S.done === null;
+});
 test('refuses: flying away while driving the rover', () => {
   C.reset('SL84', 'ROVERMOON');
   return says(C.apMode('HOME')) && says(C.setEngine(true)) && says(C.stageSep()) && says(C.goMars()) && says(C.grabRock());

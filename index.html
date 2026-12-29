@@ -7,13 +7,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#05070a">
 <title>EZ Space Flight Control</title>
-<link rel="icon" href="icon.png?v=3">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="icon" href="icon.png?v=4">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div class="app">
 <header>
-  <div class="brand"><img class="logo" id="logoImg" alt="EZ Space logo" src="logo.jpg?v=3"><div>EZ SPACE<br><small id="shipName">SL-84 HYPER SPEED</small></div></div>
+  <div class="brand"><img class="logo" id="logoImg" alt="EZ Space logo" src="logo.jpg?v=4"><div>EZ SPACE<br><small id="shipName">SL-84 HYPER SPEED</small></div></div>
   <div class="clock" id="clock">T- --:--:--</div>
   <div class="phase" id="phase">PRE-FLIGHT</div>
   <div class="spacer"></div>
@@ -59,7 +59,7 @@
       <div class="wtag">EXTERNAL CAM 1</div>
       <div class="wtag rt">LIVE</div>
       <button class="btn a" id="skip" hidden>SKIP THE CRUISE ▶▶<span class="sub">straight to the arrival</span></button>
-      <img class="wlogo" alt="" src="logo.jpg?v=3"></div>
+      <img class="wlogo" alt="" src="logo.jpg?v=4"></div>
   </div>
   <div class="panel"><h2>FLIGHT DATA</h2>
     <div class="readouts">
@@ -105,7 +105,7 @@
     <div class="apstat" id="apStat">STANDBY</div>
     <div class="grid2" id="apModes">
       <button class="btn" data-mode="ASCENT" id="modeOrbit">ORBIT<span class="sub">fly to orbit</span></button>
-      <button class="btn" data-mode="MOON">MOON LANDING<span class="sub">fly there & land</span></button>
+      <button class="btn" data-mode="MOON" id="modeMoon">MOON LANDING<span class="sub">fly there & land</span></button>
       <button class="btn" data-mode="MARS" id="modeMars">GO TO MARS<span class="sub">land on the red planet</span></button>
       <button class="btn" data-mode="HOME" id="modeHome">COME HOME<span class="sub">re-enter & land</span></button>
       <button class="btn" data-mode="ALT">ALT HOLD<span class="sub">hover at altitude</span></button>
@@ -151,6 +151,7 @@
       <button class="btn" id="bay">BAY DOORS<span class="sub">in space</span></button>
       <button class="btn" id="armBot">CANADARM<span class="sub">robot arm</span></button>
       <button class="btn g" id="sat">RELEASE SATELLITE<span class="sub">ready</span></button>
+      <button class="btn a" id="dock" style="grid-column:1/-1">GO TO THE SPACE STATION<span class="sub">fly there and dock</span></button>
     </div>
   </div>
   <div class="panel fun"><h2>CREW CABIN</h2>
@@ -170,28 +171,29 @@
 <div class="toast" id="toast"></div>
 <!-- HANGAR -->
 <div class="ovl hidden" id="hangar"><div class="hgr">
-  <div class="hgrH"><img alt="EZ Space" src="logo.jpg?v=3"><h1>CHOOSE YOUR SHIP</h1><button class="btn sm" id="hangarX">BACK</button></div>
+  <div class="hgrH"><img alt="EZ Space" src="logo.jpg?v=4"><h1>CHOOSE YOUR SHIP</h1><button class="btn sm" id="hangarX">BACK</button></div>
   <div class="ships">
-   <div class="ship" data-ship="SL84"><canvas></canvas><div class="info"><h3>SL-84 HYPER SPEED</h3><p>Giant Moon rocket. 7 separations, a lander and a crew capsule.</p><div class="mis"></div></div></div>
-   <div class="ship xm" data-ship="XM90"><canvas></canvas><div class="info"><h3>XM-90 RED PIONEER</h3><p>Prototype Mars rocket with nuclear engines and a ship that can refuel and fly again.</p><div class="mis"></div></div></div>
-   <div class="ship" data-ship="ER47"><canvas></canvas><div class="info"><h3>ER-47 SPACE SHUTTLE</h3><p>Solid boosters, a giant fuel tank, a cargo bay with a robot arm, and wings.</p><div class="mis"></div></div></div>
-   <div class="ship low" data-ship="SL47"><canvas></canvas><div class="info"><h3>SL-47 STAR HAULER</h3><p>Little brother of the SL-84. Carries a satellite to orbit and comes home on parachutes.</p><div class="mis"></div></div></div>
-   <div class="ship low" data-ship="SH12"><canvas></canvas><div class="info"><h3>SH-12 SKY HOPPER</h3><p>Small suborbital rocket. Up to the edge of space, float, and back home in 5 minutes.</p><div class="mis"></div></div></div>
+   <div class="ship" data-ship="SL84"><canvas></canvas><div class="info"><h3>SL-84 HYPER SPEED</h3><p>Giant Moon rocket. 7 separations and a Moon lander.</p><div class="mis"></div></div></div>
+   <div class="ship xm" data-ship="XM90"><canvas></canvas><div class="info"><h3>XM-90 RED PIONEER</h3><p>Mars rocket with nuclear engines. Refuels on Mars!</p><div class="mis"></div></div></div>
+   <div class="ship" data-ship="ER47"><canvas></canvas><div class="info"><h3>ER-47 SPACE SHUTTLE</h3><p>Wings, solid boosters and a cargo bay with a robot arm.</p><div class="mis"></div></div></div>
+   <div class="ship low" data-ship="SL47"><canvas></canvas><div class="info"><h3>SL-47 STAR HAULER</h3><p>Little brother of the SL-84 for satellites and cargo.</p><div class="mis"></div></div></div>
+   <div class="ship low st" data-ship="ST33"><canvas></canvas><div class="info"><h3>ST-33 SILVER STAR</h3><p>Giant steel rocket. Belly flops, then lands standing up!</p><div class="mis"></div></div></div>
+   <div class="ship low" data-ship="SH12"><canvas></canvas><div class="info"><h3>SH-12 SKY HOPPER</h3><p>Up to the edge of space and home again in 5 minutes.</p><div class="mis"></div></div></div>
   </div>
 </div></div>
 <!-- END OF FLIGHT CARD -->
 <div class="ovl hidden" id="ovl"><div class="ovlbox">
-  <img class="ovlLogo" alt="EZ Space" src="logo.jpg?v=3">
+  <img class="ovlLogo" alt="EZ Space" src="logo.jpg?v=4">
   <h1 id="ovlT">TOUCHDOWN</h1><p id="ovlS"></p>
   <button class="btn grn big" id="ovlAgain">FLY AGAIN</button>
   <button class="btn big mars" id="ovlMars" hidden>GO TO MARS</button>
   <button class="btn" id="ovlClose">KEEP LOOKING</button>
 </div></div>
 <!-- ?v= is the release number. When you deploy, raise every ?v= in this file, so the iPad never mixes old and new files. -->
-<script src="ships.js?v=3"></script>
-<script src="rover.js?v=3"></script>
-<script src="physics.js?v=3"></script>
-<script src="graphics.js?v=3"></script>
-<script src="ui.js?v=3"></script>
+<script src="ships.js?v=4"></script>
+<script src="rover.js?v=4"></script>
+<script src="physics.js?v=4"></script>
+<script src="graphics.js?v=4"></script>
+<script src="ui.js?v=4"></script>
 </body>
 </html>

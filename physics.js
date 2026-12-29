@@ -5,7 +5,7 @@ const Core = (() => {
   'use strict';
   const data = typeof require === 'undefined' ? Ships : require('./ships.js');
   const Drive = typeof require === 'undefined' ? Rover : require('./rover.js');
-  const { G0, BODY, PL, DAY, DM, WM, SOI, VEH, SAT, SHIP_A, RETRO_F, RETRO_ISP, CHUTE_MAXG, RCS_A, SYS } = data;
+  const { G0, BODY, PL, DAY, DM, WM, SOI, VEH, STATION, DOCK, SAT, SHIP_A, RETRO_F, RETRO_ISP, CHUTE_MAXG, RCS_A, SYS } = data;
   const DT = 0.02, D2R = Math.PI / 180, R2D = 180 / Math.PI, TAU = Math.PI * 2;
   const hooks = {
     log() {},
@@ -31,7 +31,8 @@ const Core = (() => {
       sun0: Math.random() * TAU, noMoon: false, helio: [], hpred: null, wait: null, base: null, worlds: [],
       met: null, cd: null, cdHold: false, stage: 0, fuel: V.stages.map(s => s.fuel),
       boost: { on: !!V.boost, fuel: V.boost ? V.boost.fuel : 0, lit: false }, tower: V.tower > 0,
-      sat: V.cargo != null, padAbort: false, quick: false, rover: null, trips: {}, roverDone: null,
+      sat: V.cargo != null, padAbort: false, quick: false, docked: false, visited: false, prox: null, sta0: Math.random() * TAU, bumpT: 0,
+      catchT: 0, rover: null, trips: {}, roverDone: null,
       alt: 0, phi: 0, vx: 0, vy: 0, pitch: 90, roll: 0, throttle: 0, engine: false,
       temps: V.stages[0].labels.map(() => 15), engOK: V.stages[0].labels.map(() => true),
       sys: Object.fromEntries(SYS.map(s => [s[0], false])), preheat: false, cover: false, armed: false,
@@ -55,9 +56,10 @@ const Core = (() => {
   const stg = () => V.stages[S.stage];
   const last = () => V.stages.length - 1;
   const isShuttle = () => V.id === 'ER47';
-  const capsule = () => S.stage === last() && !isShuttle();
+  const capsule = () => S.stage === last() && !isShuttle() && !V.flop;
   const marsShip = () => V.reuse && S.stage === 3;
   const orbiter = () => isShuttle() && S.stage === 1;
+  const steelShip = () => !!V.flop && S.stage === 1; // the ST-33 without its booster
   const cargoStage = () => V.cargo != null && S.stage === V.cargo;
   function log(m, c) { hooks.log(m, c || ''); }
   function sound(n, a) { hooks.sound(n, a); }
@@ -204,6 +206,7 @@ const Core = (() => {
     if (!n) return 'Nothing left to separate!';
     if (!S.launched) return 'Can\'t separate on the launch pad!';
     if (S.rover) return 'Park the rover first! Tap PARK ROVER.';
+    if (S.docked) return 'Undock from the station first!';
     if (S.done && S.body === 'EARTH') return 'Already home!';
     if (marsShip() && S.body !== 'EARTH') {
       return S.body === 'SUN' || !S.done
@@ -240,9 +243,20 @@ const Core = (() => {
     S.preheat = false;
     S.sepT = 1.5;
     if (!stg().thrust) S.engine = false;
+    if (steelShip()) boosterHome();
     log(`${n.n} SEPARATION CONFIRMED`, 'ok');
     if (S.done && S.body === 'MOON') log('DESCENT STAGE STAYS ON THE MOON AS THE LAUNCH PAD', 'info');
     return null;
+  }
+
+  /* the ST-33 booster turns around by itself and the launch tower catches it */
+  function boosterHome() {
+    if (S.fuel[0] > 0.03 * V.stages[0].fuel) {
+      S.catchT = S.time + 330;
+      log('THE BOOSTER TURNS AROUND AND FLIES BACK TO THE TOWER', 'info');
+    } else {
+      log('THE BOOSTER HAS NO FUEL LEFT TO FLY HOME — IT DROPS INTO THE SEA', 'warn');
+    }
   }
 
   function dropToCapsule() {
@@ -260,7 +274,7 @@ const Core = (() => {
       S.cover = false;
       S.engine = false;
       log('LAUNCH SCRUBBED — VEHICLE SAFED', 'warn');
-      toast(isShuttle() ? 'Countdown stopped! Hold ABORT again to evacuate the crew' : 'Countdown stopped! Hold ABORT again to fire the escape system', '');
+      toast(isShuttle() || V.flop ? 'Countdown stopped! Hold ABORT again to evacuate the crew' : 'Countdown stopped! Hold ABORT again to fire the escape system', '');
       return null;
     }
     if (S.done || S.rollout) return 'Already on the ground.';
@@ -291,6 +305,11 @@ const Core = (() => {
       );
       return null;
     }
+    if (V.flop) {
+      log(S.stage === 0 ? 'ABORT! — THE SHIP BREAKS AWAY FROM THE BOOSTER' : 'ABORT! — COMING STRAIGHT BACK', 'bad');
+      dropTo(1);
+      return null;
+    }
     if (S.tower || V.pusher && S.stage < Math.min(3, last())) {
       escape();
     } else {
@@ -315,6 +334,13 @@ const Core = (() => {
     S.preheat = S.armed = S.cover = false;
     cutEngine();
     sound('alarm');
+    if (V.flop) {
+      S.events.push({ t: 'basket' });
+      log('PAD EVACUATION — THIS SHIP HAS NO ESCAPE ROCKET', 'bad');
+      log('THE CREW RIDES THE ESCAPE BASKETS TO A BUNKER. CREW SAFE!', 'ok');
+      toast('This ship has no escape tower. The crew slides down a wire to safety!', 'good');
+      return null;
+    }
     if (isShuttle()) { // the real Shuttle had no escape rocket on the pad, only baskets on a wire
       S.events.push({ t: 'basket' });
       log('PAD EVACUATION — CREW INTO THE ESCAPE BASKETS!', 'bad');
@@ -340,6 +366,7 @@ const Core = (() => {
 
   function setEngine(on) {
     if (S.rover) return 'You\'re in the rover! Steer with the joystick.';
+    if (S.docked && on) return 'Not while docked — the exhaust would hit the station! UNDOCK first.';
     if (!S.launched || S.done === 'LOST') {
       if (on) return 'Use HOLD TO LAUNCH to start the engines.';
     }
@@ -405,6 +432,7 @@ const Core = (() => {
         ? 'You\'re already on Mars! Choose COME HOME to fly back.'
         : 'You\'re on the Moon! Choose COME HOME or GO TO MARS.';
     }
+    if (S.docked && S.ap.mode !== 'HOME') return 'You\'re docked! Choose COME HOME, or tap UNDOCK.';
     S.ap.on = true;
     S.abort = false;
     S.ap.stage = '';
@@ -422,7 +450,7 @@ const Core = (() => {
   function modeName(m) {
     return {
       ASCENT: V.hop ? 'HOP TO SPACE' : 'FLY TO ORBIT', MOON: 'MOON LANDING', MARS: 'GO TO MARS', HOME: 'COME HOME',
-      ALT: 'ALTITUDE HOLD', SPD: 'SPEED HOLD'
+      DOCK: 'GO TO THE STATION', ALT: 'ALTITUDE HOLD', SPD: 'SPEED HOLD'
     }[m];
   }
 
@@ -432,6 +460,13 @@ const Core = (() => {
       return 'A Space Shuttle can\'t reach the Moon — it only carries about 300 m/s of fuel in orbit, and the Moon needs over 3,000! Fly the SL-84.';
     }
     if (isShuttle() && m === 'ALT') return 'A Space Shuttle can\'t hover!';
+    if (m === 'DOCK') {
+      const no = dockRefusal();
+      if (no) return no;
+    }
+    if (V.flop && (m === 'MOON' || m === 'MARS')) {
+      return 'This ship could go that far, but reaching orbit empties its tanks. It needs about 10 tanker flights to fill up in space first!';
+    }
     if (V.hop && (m === 'MOON' || m === 'MARS')) {
       return 'This little rocket goes about 3,600 km/h. Reaching orbit takes 28,000! Pick a bigger rocket.';
     }
@@ -488,6 +523,7 @@ const Core = (() => {
       sound('chute');
       return null;
     }
+    if (V.flop) return 'This ship is too heavy for parachutes — it flips upright and lands on its engines!';
     const v = speed();
     if (S.alt > 15000) return 'Too high for parachute! Wait until below 15 km.';
     if (v > 450) return 'Too fast! Slow below 450 m/s first.';
@@ -553,6 +589,7 @@ const Core = (() => {
         : 'Drop the rocket stages first!';
     }
     if (!inSpace()) return 'Only open the bay doors in space!';
+    if (S.docked) return 'The station is attached — keep the doors as they are!';
     S.bay = !S.bay;
     if (!S.bay) S.arm = false;
     log(S.bay ? 'PAYLOAD BAY DOORS OPEN — RADIATORS COOLING' : 'PAYLOAD BAY DOORS CLOSED & LATCHED', 'ok');
@@ -569,7 +606,9 @@ const Core = (() => {
   }
 
   function deploySat() {
+    if (!S.sat && !S.satOut) return 'No satellite on this flight — the bay is full of food and water for the station!';
     if (!S.sat) return 'The satellite is already flying free!';
+    if (S.docked) return 'Undock first, so the satellite can\'t bump the station!';
     if (!S.bay) return 'Open the BAY DOORS first!';
     if (!S.arm) return 'Use the CANADARM to lift it out!';
     if (S.peri < 100000) return 'Get into a full orbit first!';
@@ -605,11 +644,14 @@ const Core = (() => {
 
   const FUELSRC = { MOON: 'MOON ICE', MARS: 'MARS ICE' };
 
+  const REFUEL_S = 60; // the base made the fuel ahead of time, so pumping it in takes one minute
+
+  /* fill the tanks, then wait until `days` from now for the planets to line up (0 = no waiting) */
   function startWait(days, why) {
-    S.wait = { t0: S.time, t1: S.time + Math.max(3, days) * DAY, f0: S.fuel[S.stage], why };
+    const full = S.time + REFUEL_S;
+    S.wait = { t0: S.time, full, t1: Math.max(full, S.time + days * DAY), f0: S.fuel[S.stage], why };
     S.gear = true;
     log(`REFUELLING FROM ${FUELSRC[S.body]} — SUNLIGHT SPLITS WATER INTO HYDROGEN + OXYGEN`, 'info');
-    if (days > 8) log(`PLANETS LINE UP IN ${Math.round(days)} DAYS — WAITING FOR THE LAUNCH WINDOW`, 'info');
   }
 
   function waitStep(t) {
@@ -617,15 +659,20 @@ const Core = (() => {
     t = Math.min(t, w.t1 - S.time);
     S.time += t;
     if (S.met !== null) S.met += t;
-    const full = V.stages[S.stage].fuel, k = clamp((S.time - w.t0) / Math.min(w.t1 - w.t0, 60 * DAY), 0, 1);
+    const full = V.stages[S.stage].fuel, k = clamp((S.time - w.t0) / REFUEL_S, 0, 1);
+    if (k >= 1 && !w.told && w.t1 > w.full) {
+      w.told = true;
+      log(`TANKS FULL — THE PLANETS LINE UP IN ${Math.ceil((w.t1 - S.time) / DAY)} DAYS`, 'ok');
+    }
     S.fuel[S.stage] = Math.max(S.fuel[S.stage], w.f0 + (full - w.f0) * k);
     S.mass = massNow();
     S.ap.sub = k < 1
-      ? `REFUELLING · ${Math.round(S.fuel[S.stage] / full * 100)}% · DAY ${Math.floor((S.time - w.t0) / DAY)}`
+      ? `REFUELLING · ${Math.round(S.fuel[S.stage] / full * 100)}% · ${Math.ceil(w.full - S.time)} s LEFT`
       : `WAITING FOR THE PLANETS · ${Math.ceil((w.t1 - S.time) / DAY)} DAYS LEFT`;
     S.temps = S.temps.map(() => 15);
     S.hull = S.body === 'MARS' ? -60 : -20;
     if (S.time >= w.t1 - 0.01) {
+      S.fuel[S.stage] = full;
       S.wait = null;
       S.base = S.body + S.time;
       S.ready = true;
@@ -641,7 +688,7 @@ const Core = (() => {
     if (!V.reuse) return 'The SL-84\'s ascent stage can\'t be refuelled. Board the Mars ship instead!';
     if (S.wait) return 'Already refuelling!';
     if (S.fuel[3] >= V.stages[3].fuel * 0.999) return 'Tanks are already full!';
-    startWait(S.body === 'MARS' ? 60 : 5, 'fuel');
+    startWait(0, 'fuel');
     return null;
   }
 
@@ -672,6 +719,295 @@ const Core = (() => {
       5)];
     log(`${S.body} SAMPLE ${S.rocks} COLLECTED: ${k.toUpperCase()}`, 'ok');
     return null;
+  }
+
+  /* ---------- space station ----------
+     Positions are measured from the station's docking port to the ship's: x metres ahead along the orbit, y metres up. */
+  const STA_R = BODY.EARTH.R + STATION.alt, STA_W = Math.sqrt(BODY.EARTH.GM / Math.pow(STA_R, 3));
+  const PROX = 2000; // closer than this we fly on the small thrusters, m
+  let lag = 0; // during a step the clock is this far ahead of the ship's position
+  const staPhi = t => S.sta0 + STA_W * t;
+
+  function rel() {
+    const r = STA_R + S.alt - STATION.alt;
+    return {
+      x: STA_R * wrap((S.phi - staPhi(S.time - lag)) * R2D) * D2R, y: S.alt - STATION.alt,
+      u: STA_R * (S.vx / r - STA_W), v: S.vy
+    };
+  }
+
+  function setRel(x, y, u, v) {
+    S.alt = STATION.alt + y;
+    S.phi = staPhi(S.time - lag) + x / STA_R;
+    S.vx = (u / STA_R + STA_W) * (STA_R + y);
+    S.vy = v;
+  }
+
+  /* distances for flying in: d metres left to the port, side metres off centre, close speed towards it */
+  function docking() {
+    const [ax, ay] = V.port, p = rel();
+    return {
+      d: p.x * ax + p.y * ay, side: p.x * ay - p.y * ax, close: -(p.u * ax + p.v * ay),
+      slide: p.u * ay - p.v * ax, range: Math.hypot(p.x, p.y), speed: Math.hypot(p.u, p.v)
+    };
+  }
+
+  /* close to the station and moving along with it */
+  function nearStation() {
+    if (!V.port || !cargoStage() || S.docked || !S.launched || S.done || S.body !== 'EARTH') return false;
+    if (Math.abs(S.alt - STATION.alt) > PROX) return false;
+    const q = docking();
+    return q.range < PROX && q.speed < 45;
+  }
+
+  function dockRefusal() {
+    if (V.hop) return 'This rocket goes high enough, but not fast enough! The station flies at 28,000 km/h.';
+    if (!V.port) return 'This ship has no docking port. Fly the SL-47 or the ER-47 to the station!';
+    if (S.docked) return 'You\'re already at the station!';
+    if (S.stage > V.cargo) return 'The docking module is already gone!';
+    return null;
+  }
+
+  function undock() {
+    const [ax, ay] = V.port;
+    S.docked = false;
+    setRel(ax * 0.5, ay * 0.5, ax * 0.3, ay * 0.3);
+    log('UNDOCKED — HATCHES CLOSED, BACKING AWAY SLOWLY', 'ok');
+    sound('sep');
+  }
+
+  /* the DOCK button: undock, or let the autopilot take us there */
+  function dockButton() {
+    if (S.docked) {
+      undock();
+      return null;
+    }
+    const no = S.done ? 'Start a new mission to visit the station!' : apMode('DOCK');
+    return no || (S.ap.on ? null : apToggle());
+  }
+
+  function dock() {
+    const first = !S.visited;
+    S.docked = S.visited = true;
+    S.engine = false;
+    S.rcs = S.prox = null;
+    S.att = 'MAN';
+    if (S.ap.on) {
+      S.ap.on = false;
+      S.apPitch = S.apRoll = null;
+    }
+    S.ap.mode = 'HOME';
+    S.ap.stage = '';
+    setRel(0, 0, 0, 0);
+    log('CONTACT… CAPTURE… DOCKED WITH THE EZ SPACE STATION!', 'ok');
+    if (first) log(S.mission === 'STATION' ? 'HATCH OPEN — FRESH FOOD AND WATER DELIVERED!' : 'HATCH OPEN — THE STATION CREW SAYS HELLO!', 'ok');
+    toast('🛰️ DOCKED! Welcome to the space station!', 'good');
+    sound('success');
+  }
+
+  /* did we touch the station? Gentle and centred docks; anything else is a soft bump, never a crash */
+  function contact() {
+    const q = docking(), [ax, ay] = V.port;
+    if (q.d > 0.15 || q.d < -110 || Math.abs(q.side) > 60) return;
+    const closed = isShuttle() && !S.bay;
+    if (!closed && Math.abs(q.side) <= DOCK.side && q.close <= DOCK.speed && q.d > -5) return dock();
+    if (S.time - S.bumpT > 4 || !S.bumpT) {
+      S.bumpT = S.time;
+      sound('boomlet');
+      log('BUMP! — BOUNCED OFF THE DOCKING PORT', 'warn');
+      toast(
+        closed
+          ? 'Bump! Open the BAY DOORS first — the docking port is inside!'
+          : q.close > DOCK.speed ? `Bump! ${q.close.toFixed(1)} m/s is too fast. Stay under ${DOCK.speed} m/s`
+          : 'Bump! You missed the port. Back off and line up again', ''
+      );
+    }
+    setRel(ax * 1 + ay * q.side, ay * 1 - ax * q.side, ax * 0.5, ay * 0.5);
+  }
+
+  /* thruster push that keeps us still next to the station, plus what is asked for */
+  function hold(ax, ay) {
+    const r = STA_R + S.alt - STATION.alt;
+    S.prox = { x: ax + 2 * S.vx * S.vy / r, y: ay + BODY.EARTH.GM / (r * r) - S.vx * S.vx / r, ax, ay };
+  }
+
+  /* by hand: the joystick pushes, letting go drifts, BRAKES stops */
+  function handDock() {
+    const p = rel(), brake = S.retro || S.ebrake > 0;
+    if (S.joy.active && S.sys.hyd) return hold(S.joy.x * 0.35, S.joy.y * 0.35);
+    if (brake) return hold(clamp(-p.u * 1.5, -0.8, 0.8), clamp(-p.v * 1.5, -0.8, 0.8));
+    hold(0, 0);
+  }
+
+  /* fly to a point d metres out from the port and side metres off centre, at up to vmax */
+  function flyTo(d, side, vmax) {
+    const [ax, ay] = V.port, q = docking(), ed = d - q.d, es = side - q.side, e = Math.hypot(ed, es);
+    const v = Math.min(vmax, e / 22 + 0.02), wd = e ? ed / e * v : 0, ws = e ? es / e * v : 0;
+    const lim = a => clamp(a / 2, -0.8, 0.8), fd = lim(wd + q.close), fs = lim(ws - q.slide);
+    hold(fd * ax + fs * ay, fd * ay - fs * ax);
+    return e;
+  }
+
+  function closeIn() {
+    const ap = S.ap, q = docking();
+    cutEngine();
+    S.apPitch = 0;
+    ap.eta = 0;
+    if (isShuttle() && !S.bay && S.sepT <= 0) toggleBay();
+    if (q.d < 40 && Math.abs(q.side) > 4) { // not in front of the port: go around, not through
+      const out = Math.sign(q.side) * 150;
+      if (Math.abs(q.side) < 110) flyTo(q.d, out, 4);
+      else flyTo(160, out, 8);
+      ap.sub = 'FLYING AROUND THE STATION';
+    } else if (q.d > 90) {
+      flyTo(80, 0, clamp(q.range / 45, 1, 25));
+      ap.sub = `CLOSING IN · ${q.range < 1000 ? q.range.toFixed(0) + ' m' : (q.range / 1000).toFixed(1) + ' km'}`;
+    } else if (Math.abs(q.side) > 1.5 && q.d > 5) {
+      flyTo(q.d, 0, 1.5);
+      ap.sub = `LINING UP · ${Math.abs(q.side).toFixed(1)} m OFF CENTRE`;
+    } else {
+      flyTo(-4, 0, clamp(q.d / 22, 0.2, 2));
+      ap.sub = `FINAL APPROACH · ${Math.max(0, q.d).toFixed(1)} m · ${q.close.toFixed(2)} m/s`;
+    }
+  }
+
+  /* small burn now that puts us at the station's offset point at time t (Newton's method on copies of the ship) */
+  function aimAt(t, off) {
+    const [ax, ay] = V.port, a = staPhi(t) + ax * off / STA_R, R = STA_R + ay * off;
+    const gx = R * Math.cos(a), gy = R * Math.sin(a), p0 = cart(), T = t - S.time + lag;
+    const end = (u, v) => {
+      const p = { ...p0, u: p0.u + u, v: p0.v + v }, n = Math.ceil(T / 20);
+      for (let i = 0; i < n; i++) rk4(p, T / n);
+      return [p.x - gx, p.y - gy];
+    };
+    let u = 0, v = 0;
+    for (let i = 0; i < 6; i++) {
+      const e = end(u, v);
+      if (Math.hypot(e[0], e[1]) < 5) break;
+      const a1 = end(u + 0.5, v), b1 = end(u, v + 0.5);
+      const m = [(a1[0] - e[0]) * 2, (b1[0] - e[0]) * 2, (a1[1] - e[1]) * 2, (b1[1] - e[1]) * 2];
+      const D = m[0] * m[3] - m[1] * m[2];
+      if (!D) return 0;
+      u -= (e[0] * m[3] - m[1] * e[1]) / D;
+      v -= (m[0] * e[1] - e[0] * m[2]) / D;
+    }
+    const dv = Math.hypot(u, v);
+    if (dv > 0.02 && dv < 150) {
+      const c = Math.cos(S.phi), s = Math.sin(S.phi);
+      S.rcs = { x: v * c - u * s, y: u * c + v * s };
+    }
+    return dv;
+  }
+
+  /* autopilot to the station: low orbit, catch up, climb across, match speed, close in */
+  function toStation(dt, g, r, mass) {
+    const ap = S.ap;
+    if (['', 'UP', 'COAST', 'CIRC'].includes(ap.stage) && S.peri < 140000) {
+      if (ap.stage === '') {
+        ap.dir = 1;
+        ap.stage = 'UP';
+      }
+      if (ascend(340e3, dt, g, r, mass)) {
+        cutEngine();
+        ap.stage = 'READY';
+        orbitDone();
+      }
+      return;
+    }
+    if (S.stage < V.cargo || S.tower) {
+      cutEngine();
+      if (S.sepT <= 0) stageSep();
+      return;
+    }
+    if (nearStation() && ap.stage !== 'ARC' && ap.stage !== 'MATCH') {
+      if (ap.stage !== 'CLOSE') {
+        ap.stage = 'CLOSE';
+        log('THE STATION IS IN SIGHT — SMALL THRUSTERS ONLY FROM HERE', 'ok');
+      }
+      return closeIn();
+    }
+    const a1 = -BODY.EARTH.GM / (2 * S.orb.eps), low = a1 < STA_R;
+    if (['', 'READY', 'CLOSE', 'UP', 'COAST', 'CIRC'].includes(ap.stage)) {
+      ap.stage = Math.abs(a1 - STA_R) < 20e3 ? 'LOWER' : 'PHASE';
+      if (ap.stage === 'LOWER') log('SAME HEIGHT AS THE STATION — DROPPING LOWER, BECAUSE LOWER ORBITS ARE FASTER', 'info');
+    }
+    if (ap.stage === 'LOWER') {
+      if (S.peri > 330e3) return burn('DROPPING LOWER TO CATCH UP', retroDeg(), burnThr(mass));
+      ap.stage = 'ROUND';
+    }
+    if (ap.stage === 'ROUND') {
+      if (S.apo - S.peri < 9e3) {
+        ap.stage = 'PHASE';
+      } else {
+        const t = toPeri(), T = TAU / Math.sqrt(BODY.EARTH.GM / a1 ** 3), late = T - t < 200;
+        if (t > 25 && !late) return coast('COASTING DOWN TO THE LOWER ORBIT', t - 25, retroDeg());
+        return burn('ROUNDING OUT THE LOWER ORBIT', retroDeg(), burnThr(mass) * clamp((S.apo - S.peri) / 40e3, 0.1, 1));
+      }
+    }
+    if (ap.stage === 'PHASE') {
+      const w1 = Math.sqrt(BODY.EARTH.GM / a1 ** 3), T = Math.PI * Math.sqrt(((r + STA_R) / 2) ** 3 / BODY.EARTH.GM);
+      const lead = Math.PI - STA_W * T; // where the station must be when we start the climb
+      const now = mod(staPhi(S.time) - S.phi), rate = w1 - STA_W;
+      const wait = mod((now - lead) * Math.sign(rate)) / Math.abs(rate);
+      const every = TAU / Math.abs(rate);
+      if (wait > 3 && every - wait > 30) {
+        coast(`CATCHING UP WITH THE STATION · ${km(STA_R * now)} km ahead`, wait);
+        ap.eta = Math.min(wait, 1500 + wait / 4);
+        return;
+      }
+      ap.stage = 'XFER';
+      log('IN POSITION — CLIMBING ACROSS TO THE STATION', 'ok');
+    }
+    if (ap.stage === 'XFER') {
+      if (low ? S.apo < STATION.alt : S.peri > STATION.alt) {
+        return burn('TRANSFER BURN', low ? proDeg() : retroDeg(), burnThr(mass) * clamp(Math.abs((low ? S.apo : S.peri) - STATION.alt) / 15e3, 0.08, 1));
+      }
+      cutEngine();
+      ap.stage = 'ARC';
+      ap.tArr = S.time + (low ? toApo() : toPeri());
+      ap.fix = [0, 0.5, 0.85].map(k => S.time + k * (ap.tArr - S.time));
+    }
+    if (ap.stage === 'ARC') {
+      const left = ap.tArr - S.time, p = rel(), dv = Math.hypot(p.u, p.v), acc = stg().thrust / mass;
+      if (ap.fix.length && S.time >= ap.fix[0] - 0.01) {
+        ap.fix.shift();
+        const x = aimAt(ap.tArr, 900);
+        if (x > 0.1) log(`COURSE CORRECTION · ${x.toFixed(1)} m/s`, 'info');
+        return;
+      }
+      const start = dv / acc / 2 + 25;
+      if (left > start) {
+        coast(`CLIMBING TO THE STATION · ${km(Math.hypot(p.x, p.y))} km to go`, Math.min(left - start, ap.fix.length ? ap.fix[0] - S.time : 1e9));
+        return;
+      }
+      ap.stage = 'MATCH';
+      log('BRAKING BURN — MATCHING SPEED WITH THE STATION', 'ok');
+    }
+    if (ap.stage === 'MATCH') {
+      const p = rel(), dv = Math.hypot(p.u, p.v), acc = stg().thrust / mass, left = ap.tArr - S.time;
+      const dir = Math.atan2(-p.v, -p.u) * R2D;
+      if (dv < 2 || S.fuel[S.stage] <= 0 || left < -400) { // the last bit on the small thrusters
+        cutEngine();
+        if (Math.hypot(p.x, p.y) > 40e3) {
+          ap.stage = 'READY';
+        } else {
+          ap.stage = 'NEAR';
+        }
+        return;
+      }
+      if (left > dv / acc / 2 + 1) {
+        cutEngine();
+        S.apPitch = dir;
+        ap.sub = 'TURNING FOR THE BRAKING BURN';
+        return;
+      }
+      return burn(`MATCHING SPEED · ${dv.toFixed(0)} m/s to go`, dir, clamp(dv / acc / 3, 0.05, 1));
+    }
+    cutEngine(); // NEAR: a few km off, too far for closeIn
+    S.apPitch = 0;
+    ap.eta = 0;
+    const q = flyTo(80, 0, 25);
+    ap.sub = `CLOSING IN · ${(q / 1000).toFixed(1)} km`;
   }
 
   /* ---------- rover ---------- */
@@ -1099,7 +1435,12 @@ const Core = (() => {
       if (orbiter()) S.pitch = 0;
       return;
     }
-    const hyd = S.sys.hyd, rate = hyd ? 15 : 0;
+    if (S.docked || !S.ap.on && nearStation() && !(S.engine && S.throttle > 0)) { // held level: the joystick slides us sideways instead
+      S.pitch = wrap(S.pitch + clamp(-S.pitch, -15 * dt, 15 * dt));
+      S.roll = wrap(S.roll + clamp(-S.roll, -40 * dt, 40 * dt));
+      return;
+    }
+    const hyd = S.sys.hyd, rate = hyd ? V.flop && S.alt < 3000 && S.stage === 1 ? 32 : 15 : 0;
     if (S.joy.active) {
       if (hyd) {
         S.pitch = wrap(S.pitch + S.joy.y * (orbiter() && S.alt < 40000 ? 10 : 30) * dt);
@@ -1145,6 +1486,10 @@ const Core = (() => {
       const a = S.pitch * D2R - Math.atan2(S.vy, S.vx);
       D = q * V.wing * (wingCD(a) + (S.airbrake ? 0.06 : 0) + (S.gear ? 0.025 : 0));
       L = q * V.wing * wingCL(a) * Math.cos(S.roll * D2R);
+    } else if (steelShip()) { // belly first is a giant brake, nose or tail first is not
+      const a = Math.abs(Math.sin(S.pitch * D2R - Math.atan2(S.vy, S.vx)));
+      D = q * (60 + V.flop * 1.1 * a + (S.airbrake ? 20 : 0));
+      L = v > 400 && S.vy < 100 ? 0.35 * D * a * Math.cos(S.roll * D2R) : 0;
     } else if (marsShip() && S.body === 'MARS' && S.vy < 0) {
       D = q * SHIP_A * (S.flags.mburn ? 0.5 : 1) * (S.airbrake ? 1.15 : 1);
       L = S.flags.mburn ? 0 : 0.4 * D * Math.cos(S.roll * D2R);
@@ -1208,6 +1553,11 @@ const Core = (() => {
   function autoStage() {
     if (S.boost.on && S.boost.fuel <= 0) stageSep();
     if (S.tower && S.stage >= 1 && S.alt > 75000 && S.sepT <= 0) stageSep();
+    if (V.flop && S.stage === 0 && S.fuel[0] < 0.08 * V.stages[0].fuel && S.sepT <= 0) { // it needs the rest to fly home
+      log('HOT STAGING — THE SHIP LIGHTS ITS ENGINES WHILE STILL ATTACHED', 'info');
+      stageSep();
+      return;
+    }
     if (S.fuel[S.stage] <= 0 && S.stage < last() && !(orbiter())) {
       log(`${stg().name} BURNOUT`, 'info');
       stageSep();
@@ -1948,7 +2298,7 @@ const Core = (() => {
     if (S.body === 'MOON') {
       if (S.done === 'LANDED' || S.alt < 10 && S.vy >= 0 && ap.stage !== 'ORBIT') {
         if (V.reuse && !S.ready && S.fuel[3] < 60000) {
-          if (!S.wait) startWait(5, 'HOME');
+          if (!S.wait) startWait(0, 'HOME');
           return;
         }
         if (S.stage === 3 && !V.reuse) stageSep();
@@ -1982,7 +2332,7 @@ const Core = (() => {
     if (S.body === 'MARS') {
       if (S.done === 'LANDED' || S.alt < 10 && S.vy >= 0 && ap.stage !== 'ORBIT') {
         if (!S.ready) {
-          if (!S.wait) startWait(windowDays('MARS', 'EARTH', S.time + 60 * DAY) + 60, 'HOME');
+          if (!S.wait) startWait(windowDays('MARS', 'EARTH', S.time), 'HOME');
           return;
         }
         ap.dir = 1;
@@ -2014,6 +2364,20 @@ const Core = (() => {
       return eject('EARTH');
     }
     if (S.body === 'SUN') return cruiseSun('EARTH');
+    if (S.docked) {
+      undock();
+      ap.stage = 'BACK';
+    }
+    if (ap.stage === 'BACK') {
+      if (nearStation() && docking().d < 150) {
+        cutEngine();
+        S.apPitch = 0;
+        flyTo(170, 0, 2.5);
+        ap.sub = `BACKING AWAY · ${docking().d.toFixed(0)} m`;
+        return;
+      }
+      ap.stage = '';
+    }
     if (S.apo > 1e8 && S.alt > 200000) return cruiseHome();
     const want = isShuttle() ? 35000 : 45000;
     if (S.alt > 125000 && S.peri > want + (ap.stage === 'DEORBIT' ? 0 : 15000)) {
@@ -2039,7 +2403,7 @@ const Core = (() => {
       }
       return;
     }
-    cutEngine();
+    if (!V.flop || S.alt > 100000) cutEngine();
     if (ap.stage === 'DEORBIT') {
       ap.stage = 'ENTRY';
       log('DEORBIT BURN COMPLETE', 'ok');
@@ -2086,6 +2450,7 @@ const Core = (() => {
       S.apPitch = proDeg();
       return;
     }
+    if (V.flop) return bellyFlop(dt, g, mass);
     S.apPitch = v > 2 ? retroDeg() : 90;
     S.att = 'RETRO';
     if (v > 1200 && S.les <= 0) S.apRoll = entrySteer(v > 8000 ? 30 : 26, 1, 16, 0.32, g, mass);
@@ -2097,6 +2462,53 @@ const Core = (() => {
       : S.chute === 'OPEN' ? 'UNDER PARACHUTES'
       : S.vy > 0 ? 'COASTING UP'
       : 'FALLING — CHUTES AT 7.5 km';
+  }
+
+  /* the ST-33 way down: fall belly first like a skydiver, flip upright at the last moment, land on the engines */
+  function bellyFlop(dt, g, mass) {
+    const ap = S.ap, v = speed(), F = stg().thrust * working();
+    if (S.fuel[1] > 60000 && (S.abort || S.alt < 60000)) { // too heavy to land: get rid of the fuel
+      S.fuel[1] = Math.max(60000, S.fuel[1] - 25000 * dt);
+      once('dump', () => log('DUMPING FUEL — A FULL SHIP IS TOO HEAVY TO LAND', 'warn'));
+      if (S.alt < 4000 && S.vy < 60) {
+        S.apPitch = 90;
+        S.throttle = 1;
+        ensureEngine();
+        ap.sub = 'CLIMBING WHILE DUMPING FUEL';
+        return;
+      }
+    }
+    if (!S.flags.flip) {
+      cutEngine();
+      S.apRoll = v > 1200 && S.vy < 100 ? entrySteer(22, 1, V.flop, 0.33, g, mass) : 0;
+      S.apPitch = S.vy > 0 ? proDeg() : v > 1200 ? proDeg() + 62 : v > 400 ? proDeg() + 75 : 0;
+      ap.sub = S.alt > 85000
+        ? 'ENTRY INTERFACE — BELLY FIRST'
+        : v > 2500 ? 'RE-ENTRY — PLASMA ALL AROUND!'
+        : S.vy > 0 ? 'COASTING UP'
+        : 'BELLY FLOP — FALLING LIKE A SKYDIVER';
+      if (v < 500 && S.vy < 0) once('flop', () => log('BELLY FLOP — THE FLAPS STEER US DOWN', 'info'));
+      if (S.vy < 0 && v < 600 && S.alt < v * v / 24 + v * 3.6 + 160) {
+        S.flags.flip = 1;
+        log('FLIP! — ENGINES LIT, STANDING UP', 'ok');
+        sound('ignite');
+      }
+      return;
+    }
+    if (!S.gear) {
+      S.gear = true;
+      log('LANDING LEGS DOWN & LOCKED', 'info');
+    }
+    S.apRoll = 0;
+    if (S.vy < -28 && S.alt > 60) {
+      const a = v * v / (2 * Math.max(15, S.alt - 60)) + g;
+      S.apPitch = retroDeg();
+      S.throttle = Math.abs(wrap(S.apPitch - S.pitch)) < 35 ? clamp(a * mass / F, 0, 1) : 0.05;
+      ensureEngine();
+      ap.sub = `LANDING BURN · ${S.alt.toFixed(0)} m · ${v.toFixed(0)} m/s`;
+      return;
+    }
+    finalDescent(g, mass, F);
   }
 
   function glide(dt, g, mass) {
@@ -2212,6 +2624,7 @@ const Core = (() => {
       return;
     }
     if (ap.mode === 'MARS') return toMars(dt, g, r, mass);
+    if (ap.mode === 'DOCK') return toStation(dt, g, r, mass);
     if (ap.mode === 'HOME') return comeHome(dt, g, r, mass);
     if (ap.mode === 'ALT') {
       if (S.boost.on && S.boost.fuel <= 0) stageSep();
@@ -2355,7 +2768,7 @@ const Core = (() => {
       log(`WHEELS STOP — WELCOME HOME, ${V.short}!`, 'ok');
     } else {
       log(
-        S.stage === last()
+        S.stage === last() && !V.flop
           ? `SPLASHDOWN at ${vz.toFixed(1)} m/s — WELCOME HOME!`
           : `TOUCHDOWN at ${vz.toFixed(1)} m/s — THE ${V.short} HAS LANDED!`, 'ok'
       );
@@ -2427,6 +2840,11 @@ const Core = (() => {
       S.maxG = Math.max(S.maxG, S.g);
       if (S.body === 'EARTH') S.maxAlt = Math.max(S.maxAlt, S.alt);
       S.maxV = Math.max(S.maxV, v);
+    }
+    if (S.catchT && S.time > S.catchT) {
+      S.catchT = 0;
+      log('THE TOWER ARMS CAUGHT THE BOOSTER! IT CAN FLY AGAIN', 'ok');
+      if (!S.done) toast('🦾 The tower caught the booster!', 'good');
     }
     S.trailT += dt;
     const every = S.body === 'SUN' ? 1e9 : S.alt > 1e7 ? 600 : S.alt > 150000 ? 10 : 1;
@@ -2504,6 +2922,10 @@ const Core = (() => {
       if (S.cd <= 0) {
         S.cd = null;
         S.met = 0;
+        if (S.ap.mode === 'DOCK') { // we wait for the moment the station's orbit lines up
+          S.sta0 = S.phi + V.lead - STA_W * S.time;
+          log('LAUNCH WINDOW — THE STATION IS PASSING OVERHEAD', 'info');
+        }
         S.engine = true;
         S.boost.lit = true;
         S.preheat = false;
@@ -2518,6 +2940,7 @@ const Core = (() => {
   function step(dt) {
     if (!S || S.done === 'LOST') return;
     S.time += dt;
+    lag = dt;
     if (S.rover) roverStep(dt);
     if (S.cd !== null && !S.launched) countdown(dt);
     if (S.met !== null) S.met += dt;
@@ -2535,6 +2958,7 @@ const Core = (() => {
         if (S.stage < last()) toast(`${stg().name} is empty — STAGE SEP!`, '');
       }
     }
+    S.prox = null;
     if (S.ap.on && !S.sys.avionics) apOff('AVIONICS OFFLINE');
     if (S.ap.on) {
       autopilot(dt, g, r, mass);
@@ -2550,6 +2974,16 @@ const Core = (() => {
       cutEngine();
     }
     attitude(dt);
+    if (S.docked) {
+      lag = 0;
+      setRel(0, 0, 0, 0);
+      S.engine = S.retroOn = false;
+      S.thrustFrac = S.boostFrac = S.q = S.g = 0;
+      systems(dt, 0, speed(), 0);
+      orbitCalc();
+      return;
+    }
+    if (!S.ap.on && !S.abort && !S.engine && nearStation()) handDock();
     const st = stg(), v = speed(), th = S.pitch * D2R, m = massNow();
     const tf = S.engine && S.sepT <= 0 ? S.throttle * working() : 0;
     S.thrustFrac = tf;
@@ -2581,7 +3015,11 @@ const Core = (() => {
       S.rcs.y *= 1 - k;
       if (k >= 1) S.rcs = null;
     }
-    S.retroOn = (S.retro || S.ebrake > 0) && S.sys.fuel && S.fuel[S.stage] > 0 && v > 0.3 && S.launched &&
+    if (S.prox) {
+      ax += S.prox.x;
+      ay += S.prox.y;
+    }
+    S.retroOn = !S.prox && (S.retro || S.ebrake > 0) && S.sys.fuel && S.fuel[S.stage] > 0 && v > 0.3 && S.launched &&
       !S.done && !S.rollout;
     if (S.retroOn) {
       const a = Math.min(4, RETRO_F / m);
@@ -2607,7 +3045,7 @@ const Core = (() => {
       systems(dt, rho, v, q);
       return;
     }
-    if (S.chute === 'OPEN' && S.alt < 1800 && !S.flags.mains) {
+    if (S.chute === 'OPEN' && S.alt < 1800 && !S.flags.mains && !isShuttle()) {
       S.flags.mains = 1;
       log('THREE GOOD MAIN PARACHUTES!', 'ok');
       sound('chute');
@@ -2625,6 +3063,8 @@ const Core = (() => {
     S.vy += ay * dt;
     S.alt += S.vy * dt;
     S.phi += S.vx / r * dt;
+    lag = 0;
+    if (S.prox && S.alt > 1e5) contact();
     const onSurf = !S.launched || S.done === 'LANDED';
     if (S.alt <= 0) {
       if (onSurf) {
@@ -2666,7 +3106,8 @@ const Core = (() => {
 
   /* ---------- fast, exact coasting in space ---------- */
   function canCoast() {
-    return S.launched && !S.done && !S.rollout && S.alt > B().top + (S.body === 'MOON' ? 3000 : 0) &&
+    return S.launched && !S.done && !S.rollout && !S.docked && !S.prox && S.ap.stage !== 'NEAR' && !nearStation() &&
+      S.alt > B().top + (S.body === 'MOON' ? 3000 : 0) &&
       S.thrustFrac === 0 && S.boostFrac === 0 && !S.rcs && !S.retro && S.ebrake <= 0 && S.sepT <= 0 &&
       S.les <= 0 && !S.joy.active && !(S.engine && S.throttle > 0);
   }
@@ -2746,10 +3187,16 @@ const Core = (() => {
 
   function autoWarp() {
     if (S.wait && S.done === 'LANDED') {
-      const w = S.wait, L = w.t1 - w.t0;
+      const w = S.wait, L = w.t1 - w.full;
+      if (S.time < w.full) return S.autoW ? 1 : Math.min(S.warp, 50);
       return clamp(Math.min(L / 14, (w.t1 - S.time) / 1.5 + L / 200), 2000, 1e7);
     }
     const E = S.body === 'EARTH', M = S.body === 'MARS';
+    if (S.docked) return S.autoW ? 1 : Math.min(S.warp, 50);
+    if (nearStation() && S.ap.on && S.autoW || S.prox && S.ap.on && S.autoW) {
+      const q = docking();
+      return q.range > 2000 ? 25 : q.range > 300 ? 12 : q.d > 70 ? 6 : q.d > 12 ? 3 : 1.5;
+    }
     if (!S.launched || S.done || S.rollout) return 1;
     if (!S.autoW) {
       if (E && S.alt < 70000) return Math.min(S.warp, 5);
@@ -2817,7 +3264,7 @@ const Core = (() => {
     w['CABIN PRESS'] = S.cabin < 70 ? 2 : 0;
     w['AP DISCONNECT'] = S.apDiscT > 0 ? 1 : 0;
     w['LEGS UP'] = L && !S.gear && hasLegs() && S.vy < -1 && S.chute !== 'OPEN' && !capsule() &&
-        S.alt < (isShuttle() ? 120 : E ? 3000 : 2000)
+        S.alt < (isShuttle() ? 120 : V.flop ? 400 : E ? 3000 : 2000)
       ? 2
       : 0;
     return w;
@@ -2827,13 +3274,14 @@ const Core = (() => {
     if (S.done === 'LOST') return 'VEHICLE LOST';
     if (S.done === 'LANDED') {
       return S.wait
-        ? 'REFUELLING'
+        ? (S.time < S.wait.full ? 'REFUELLING' : 'WAITING FOR THE PLANETS')
         : S.rover ? 'DRIVING'
         : S.body === 'MOON' ? 'ON THE MOON'
         : S.body === 'MARS' ? 'ON MARS'
         : 'LANDED';
     }
     if (S.rollout) return 'ROLLOUT';
+    if (S.docked) return 'DOCKED';
     if (S.abort) return 'ABORT / RECOVERY';
     if (!S.launched) {
       return S.cd !== null
@@ -2860,11 +3308,13 @@ const Core = (() => {
     if (S.apo > 1e8) {
       return S.vy > 0 ? (S.ap.mode === 'MARS' ? 'LEAVING EARTH' : 'TO THE MOON') : 'COMING HOME';
     }
+    if (nearStation()) return 'AT THE STATION';
     if (S.peri > 100000) return 'IN ORBIT';
     if (S.thrustFrac > 0 || S.boostFrac > 0) return S.vy >= 0 ? 'POWERED ASCENT' : 'POWERED DESCENT';
     if (S.chute === 'OPEN') return 'UNDER CANOPY';
     if (S.alt < 122000 && S.hull > 300) return 'RE-ENTRY';
     if (orbiter() && S.alt < 40000) return 'GLIDING';
+    if (steelShip() && S.vy < 0) return S.flags.flip ? 'FLIP & LAND' : 'BELLY FLOP';
     return S.vy >= 0 ? 'COASTING UP' : 'FALLING';
   }
 
@@ -2875,10 +3325,12 @@ const Core = (() => {
     S.mission = mission || 'ORBIT';
     S.mars0 = 0;
     S.mars0 = windowPhase();
-    S.ap.mode = { MOON: 'MOON', TOUR: 'MOON', MARS: 'MARS' }[S.mission] || 'ASCENT';
+    S.ap.mode = { MOON: 'MOON', TOUR: 'MOON', MARS: 'MARS', STATION: 'DOCK' }[S.mission] || 'ASCENT';
+    if (S.mission === 'STATION') S.sat = false;
+    const drill = S.mission === 'DOCKPRAC' || S.mission === 'FLOPPRAC';
     if (V.hop) S.ap.alt = V.hop;
     const atBase = S.mission === 'ROVERMOON' || S.mission === 'ROVERMARS';
-    if (S.mission === 'MOONPRAC' || S.mission === 'RUNWAY' || S.mission === 'MARSPRAC' || atBase) {
+    if (S.mission === 'MOONPRAC' || S.mission === 'RUNWAY' || S.mission === 'MARSPRAC' || atBase || drill) {
       powerAll(true);
       S.sys.shield = true;
       S.launched = true;
@@ -2933,6 +3385,28 @@ const Core = (() => {
       S.ap.mode = 'MARS';
       S.noMoon = true;
     }
+    if (drill) {
+      S.temps = V.stages[V.cargo || 1].labels.map(() => 15);
+      S.engOK = S.temps.map(() => true);
+    }
+    if (S.mission === 'DOCKPRAC') { // floating 120 m from the port, a little off centre
+      const [ax, ay] = V.port;
+      S.stage = V.cargo;
+      S.sat = false;
+      S.bay = isShuttle();
+      S.pitch = 0;
+      S.fuel[S.stage] *= 0.6;
+      S.ap.mode = 'DOCK';
+      setRel(ax * 120 + ay * 14, ay * 120 - ax * 14, 0, 0);
+    }
+    if (S.mission === 'FLOPPRAC') { // like the first test flights from 10 km
+      S.stage = 1;
+      S.alt = 10000;
+      S.vy = -60;
+      S.pitch = 0;
+      S.fuel[1] = 40000;
+      S.ap.mode = 'HOME';
+    }
     if (atBase) { // already landed at the base, with the rover waiting
       const mars = S.mission === 'ROVERMARS';
       S.stage = 3;
@@ -2959,7 +3433,7 @@ const Core = (() => {
 
   reset('SL84', 'ORBIT');
   return {
-    toggleRover, cargoStage, cruising, skipCruise,
+    docking, nearStation, dockButton, rel, staPhi, steelShip, STATION, DOCK, toggleRover, cargoStage, cruising, skipCruise,
     get S() { return S; }, get V() { return V; }, VEH, BODY, DM, DT, SYS, clamp, D2R, TAU, hooks, body: B,
     planet, PL, dist, lightMin, onMars, onWorld, capsule, marsShip, refuel, goMars, windowDays, transfer,
     DAY, stg, step, advance, autoWarp, reset, checklist, firstNoGo, preheatReady, canIgnite, deltaV,

@@ -18,7 +18,9 @@ const Ships = (() => {
   const WM = 2.6617e-6; // Moon orbital rate, rad/s
   const SOI = 66.1e6; // Moon sphere of influence, m
   /* Every stage is listed bottom to top. S.stage is the one doing the work.
-     glim: most g the engines may pull. legs: the last stage that has landing legs (-1: none). near: built for flights near Earth only. */
+     glim: most g the engines may pull. legs: the last stage that has landing legs (-1: none). near: built for flights near Earth only.
+     port: which side of the station it docks from [along the orbit, up]. lead: how far ahead the station is at liftoff, radians.
+     flop: falls belly first and lands standing on its engines */
   const VEH = {
     SL84: {
       id: 'SL84', name: 'SL-84 HYPER SPEED', short: 'SL-84', tower: 4000, glim: 4, cda: 28, legs: 3,
@@ -52,7 +54,7 @@ const Ships = (() => {
     },
     ER47: {
       id: 'ER47', name: 'ER-47 SPACE SHUTTLE', short: 'ER-47', tower: 0, glim: 3, cda: 38, wing: 250, cargo: 1,
-      near: true,
+      near: true, port: [0, -1], lead: 0.4,
       boost: {
         name: 'SOLID ROCKET BOOSTERS', dry: 170000, fuel: 1000000, thrust: 21e6, isp: 268, solid: true
       },
@@ -97,7 +99,7 @@ const Ships = (() => {
     /* the satellite rocket: change its name here. cargo is the stage with the payload bay */
     SL47: {
       id: 'SL47', name: 'SL-47 STAR HAULER', short: 'SL-47', tower: 4000, glim: 4, cda: 24, cargo: 2, legs: -1,
-      near: true,
+      near: true, port: [-1, 0], lead: 0.4,
       boost: { name: 'SIDE BOOSTERS', dry: 40000, fuel: 360000, thrust: 8e6, isp: 290, solid: false },
       stages: [
         {
@@ -118,6 +120,21 @@ const Ships = (() => {
         }
       ]
     },
+    /* the big steel rocket, with numbers close to SpaceX's Starship: change its name here */
+    ST33: {
+      id: 'ST33', name: 'ST-33 SILVER STAR', short: 'ST-33', tower: 0, glim: 3.5, cda: 70, legs: 1, near: true,
+      flop: 450, boost: null, // flop: belly area, m²
+      stages: [
+        {
+          name: 'GIANT BOOSTER', dry: 275000, fuel: 3400000, thrust: 74e6, isp: 335, eng: 'STAR ENGINES ×33',
+          labels: ['OUTER 20', 'MIDDLE 10', 'INNER 3'], prop: 'CH4/LOX'
+        },
+        {
+          name: 'STEEL SHIP', dry: 120000, fuel: 1200000, thrust: 14.7e6, isp: 365, eng: 'STAR ENGINES ×6',
+          labels: ['E1', 'E2', 'E3', 'V1', 'V2', 'V3'], prop: 'CH4/LOX'
+        }
+      ]
+    },
     /* the suborbital rocket: change its name here. hop is how high it goes, km */
     SH12: {
       id: 'SH12', name: 'SH-12 SKY HOPPER', short: 'SH-12', tower: 0, pusher: true, glim: 3, cda: 6, hop: 110,
@@ -134,6 +151,10 @@ const Ships = (() => {
       ]
     }
   };
+  /* the space station: 400 km up like the real one, so once around the Earth takes 92 minutes */
+  const STATION = { name: 'EZ SPACE STATION', alt: 400e3 };
+  /* docking: most speed at contact (m/s) and most distance off centre (m) */
+  const DOCK = { speed: 0.6, side: 2.5 };
   const SAT = 12000; // satellite mass, kg
   const SHIP_A = 250; // Mars ship belly drag area, m²
   const RETRO_F = 60e3; // retro thrusters, N
@@ -145,6 +166,8 @@ const Ships = (() => {
     ['avionics', 'AVIONICS'], ['fuel', 'FUEL PUMPS'], ['hyd', 'HYDRAULICS'], ['cool', 'COOLANT'],
     ['comms', 'COMMS'], ['o2', 'CABIN O₂'], ['shield', 'HEAT SHIELD'], ['lights', 'NAV LIGHTS']
   ];
-  return { G0, BODY, PL, DAY, DM, WM, SOI, VEH, SAT, SHIP_A, RETRO_F, RETRO_ISP, CHUTE_MAXG, RCS_A, SYS };
+  return {
+    G0, BODY, PL, DAY, DM, WM, SOI, VEH, STATION, DOCK, SAT, SHIP_A, RETRO_F, RETRO_ISP, CHUTE_MAXG, RCS_A, SYS
+  };
 })();
 if (typeof module !== 'undefined') module.exports = Ships;

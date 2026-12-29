@@ -375,15 +375,19 @@
     document.querySelectorAll('.col').forEach(c => c.scrollTop = 0);
     if (mis === 'ROVERMOON' || mis === 'ROVERMARS') {
       C.hooks.log(`${C.S.rover.car.name} READY AT THE BASE. Find all 5 places!`, 'info');
-    } else if (mis === 'MOONPRAC' || mis === 'RUNWAY' || mis === 'MARSPRAC') {
+    } else if (mis === 'MOONPRAC' || mis === 'RUNWAY' || mis === 'MARSPRAC' || mis === 'FLOPPRAC') {
       C.apToggle();
       C.hooks.log(
         mis === 'MARSPRAC'
           ? 'XM-90 MARS SHIP AT THE EDGE OF THE ATMOSPHERE'
           : mis === 'RUNWAY' ? 'ER-47 ON FINAL APPROACH'
+          : mis === 'FLOPPRAC' ? 'ST-33 FALLING BELLY FIRST FROM 10 km'
           : 'SL-84 LANDER 2.6 km ABOVE THE MOON', 'info'
       );
       toast('Autopilot is on. Grab the joystick or throttle any time to fly it yourself!', 'good');
+    } else if (mis === 'DOCKPRAC') {
+      C.hooks.log(`${V.short} FLOATING 120 m FROM THE SPACE STATION`, 'info');
+      toast('Push with the joystick, let go to drift. Or let the AUTOPILOT dock!', 'good');
     } else {
       C.hooks.log(`EZ SPACE — ${V.name} ON PAD 39A. Follow the green STEP hints!`, 'info');
       toast(`🚀 ${V.short} is on the pad!`, 'good');
@@ -444,6 +448,7 @@
   tap($('bay'), () => C.toggleBay());
   tap($('armBot'), () => C.toggleArmBot());
   tap($('sat'), () => C.deploySat());
+  tap($('dock'), () => C.dockButton());
   repeatBtn($('altM'), n => {
     const a = C.S.ap;
     a.alt = Math.max(1, a.alt - (n > 20 ? 25 : n > 8 ? 5 : 1));
@@ -648,7 +653,7 @@
   function hintText(s, ready) {
     const ap = s.ap, n = C.nextSep();
     if (s.done === 'LOST') return '💥 Hold NEW MISSION to rebuild';
-    if (s.wait) return '⛽ REFUELLING ▸ watch the planets move on the map!';
+    if (s.wait) return s.time < s.wait.full ? '⛽ REFUELLING ▸ one minute until the tanks are full!' : '🪐 WAITING ▸ watch the planets move on the map!';
     if (s.rover) {
       const n = Rover.next(s.rover), site = Rover.siteHere(s.rover);
       if (site) return `🪨 ${site.name}! Stop, then tap COLLECT`;
@@ -668,9 +673,15 @@
     if (s.rollout) return 'BRAKE! ▸ DRAG CHUTE and hold WHEEL BRAKES';
     if (s.padAbort) return '🪂 PAD ABORT! The capsule lands by itself on parachutes';
     const cargo = C.V.cargo != null;
+    if (s.docked) return '🧑‍🚀 WELCOME ABOARD! ▸ UNDOCK, or AUTOPILOT ▸ COME HOME';
+    if (s.launched && !ap.on && C.nearStation()) {
+      if (C.isShuttle() && !s.bay) return 'Open the BAY DOORS ▸ the docking port is inside!';
+      return 'DOCK BY HAND ▸ joystick pushes, let go to drift, hold STOP DRIFTING to stop';
+    }
     if (s.launched) {
       if (ap.on) {
         if (cargo && ap.stage === 'ORBIT') {
+          if (!s.sat && !s.satOut) return 'IN ORBIT! ▸ AUTOPILOT ▸ SPACE STATION';
           return !s.sat
             ? 'SATELLITE AWAY! ▸ AUTOPILOT ▸ COME HOME'
             : !s.bay ? 'IN ORBIT! ▸ Open the BAY DOORS'
@@ -686,8 +697,9 @@
       if (C.orbiter() && s.alt < 40000) return 'GLIDING ▸ joystick up to flare, legs down, land gently';
       if (s.peri > 100000) {
         return cargo
-          ? 'IN ORBIT! Open the BAY DOORS, or AUTOPILOT ▸ COME HOME'
+          ? 'IN ORBIT! Try the BAY DOORS, the SPACE STATION or COME HOME'
           : C.V.reuse ? 'IN ORBIT! Try MOON LANDING, GO TO MARS or COME HOME'
+          : C.V.flop ? 'IN ORBIT! ▸ AUTOPILOT ▸ COME HOME for the belly flop'
           : 'IN ORBIT! Try AUTOPILOT ▸ MOON LANDING or COME HOME';
       }
       return 'TIP ▸ ENGAGE AUTOPILOT and it will fly for you';
@@ -769,7 +781,7 @@
     setS($('abort'), s.launched
       ? (s.rover ? 'only for flying' : 'get the crew home safely')
       : s.cd !== null ? 'stop the countdown'
-      : sh ? 'crew to the escape baskets'
+      : sh || f.V.flop ? 'crew to the escape baskets'
       : 'fire the escape system');
     setOn(
       sb,
@@ -859,6 +871,10 @@
     $('ap').textContent = s.ap.on ? 'AUTOPILOT ENGAGED' : 'ENGAGE AUTOPILOT';
     $('apLbl').textContent = s.ap.on ? C.modeName(s.ap.mode) : 'OFF';
     $('apStat').textContent = s.ap.on ? s.ap.sub : `STANDBY — ${C.modeName(s.ap.mode)}`;
+    const mm = $('modeMoon');
+    mm.dataset.mode = V.port ? 'DOCK' : 'MOON'; // ships that can dock get the station in place of the Moon
+    setT(mm, V.port ? 'SPACE STATION' : 'MOON LANDING');
+    setS(mm, V.port ? (s.docked ? 'docked!' : 'fly there & dock') : V.near ? 'too far for this ship' : 'fly there & land');
     document.querySelectorAll('[data-mode]').forEach(b => {
       setOn(b, s.ap.mode === b.dataset.mode);
       b.classList.toggle(
@@ -872,7 +888,7 @@
     setS($('modeMars'), sh ? 'not in a shuttle!' : V.near ? 'too far for this ship' : V.reuse ? 'land on the red planet' : 'from the Moon base');
     setS(
       $('modeHome'),
-      s.body !== 'EARTH' ? 'fly back to Earth' : sh ? 're-enter & glide to runway' : 're-enter & splash down'
+      s.body !== 'EARTH' ? 'fly back to Earth' : sh ? 're-enter & glide to runway' : V.flop ? 'belly flop & land' : 're-enter & splash down'
     );
     $('altV').textContent = `${s.ap.alt} km`;
     $('spdV').textContent = `${s.ap.spd} m/s`;
@@ -886,8 +902,8 @@
     const ab = $('airbrake'), gr = $('gear'), ch = $('chute');
     setOn(ab, s.airbrake);
     setT(ab, sh ? 'SPEED BRAKE' : 'AIR BRAKES');
-    setS(ab, noair ? 'no air here!' : sh ? 'split rudder' : 'grid fins');
-    setT(rb, s.rover ? 'ROVER BRAKES' : s.rollout ? 'WHEEL BRAKES' : 'RETRO THRUST');
+    setS(ab, noair ? 'no air here!' : sh ? 'split rudder' : V.flop ? 'flaps' : 'grid fins');
+    setT(rb, s.rover ? 'ROVER BRAKES' : s.rollout ? 'WHEEL BRAKES' : C.nearStation() ? 'STOP DRIFTING' : 'RETRO THRUST');
     setOn(gr, s.gear && C.hasLegs());
     setT(gr, sh ? 'LANDING GEAR' : 'LANDING LEGS');
     setS(gr, V.legs === -1 ? 'none on this ship' : !C.hasLegs() ? 'left with the lander' : s.gear ? 'down & locked' : 'stowed');
@@ -901,16 +917,16 @@
         : sh ? 'HOLD: DRAG CHUTE'
         : 'HOLD: PARACHUTE'
     );
-    setS(ch, mars ? 'air too thin!' : noair ? 'no air here!' : sh ? 'on the runway' : 'below 15 km');
+    setS(ch, mars ? 'air too thin!' : noair ? 'no air here!' : sh ? 'on the runway' : V.flop ? 'lands on engines' : 'below 15 km');
   }
 
   /* flag, rocks, refuelling and payload bay */
   function updateActions(f) {
     const { s, V, moon, mars } = f;
     const cargo = V.cargo != null;
-    $('actSL').hidden = cargo || !!V.hop;
+    $('actSL').hidden = cargo || !!V.hop || !!V.flop;
     $('actER').hidden = !cargo;
-    $('actPanel').hidden = !!V.hop;
+    $('actPanel').hidden = !!V.hop || !!V.flop;
     $('actLbl').textContent = s.rover ? s.rover.car.name : cargo ? 'PAYLOAD BAY' : mars ? 'ON MARS' : moon ? 'MOONWALK' : 'SURFACE';
     $('goMars').classList.toggle('locked', !C.onMoon());
     $('refuel').classList.toggle('locked', !C.onWorld() || !V.reuse);
@@ -930,7 +946,11 @@
     $('bay').classList.toggle('locked', !C.cargoStage());
     $('armBot').classList.toggle('locked', !s.bay);
     $('sat').classList.toggle('locked', !s.arm && !s.satOut);
-    setS($('sat'), s.satOut ? 'in orbit!' : 'ready');
+    setS($('sat'), s.satOut ? 'in orbit!' : s.sat ? 'ready' : 'food on board');
+    setOn($('dock'), s.docked);
+    $('dock').classList.toggle('locked', !!s.done || s.stage > V.cargo);
+    setT($('dock'), s.docked ? 'UNDOCK' : 'GO TO THE SPACE STATION');
+    setS($('dock'), s.docked ? 'back away slowly' : 'fly there and dock');
   }
 
   /* time speed buttons */
@@ -988,7 +1008,7 @@
       if (s.done === 'LOST') {
         T.textContent = '💥 RUD!';
         T.className = 'bad';
-        Z.textContent = `Rapid Unscheduled Disassembly at ${Math.hypot(ev.vz || 0, ev.vh || 0).toFixed(0)} m/s.\n${s.body !== 'EARTH' ? 'Tip: legs down, and touch down slower than 8 m/s.' : sh ? 'Tip: pull the nose up just before the runway.' : 'Tip: parachute below 15 km, or AUTOPILOT ▸ COME HOME.'}\n\n${stats}`;
+        Z.textContent = `Rapid Unscheduled Disassembly at ${Math.hypot(ev.vz || 0, ev.vh || 0).toFixed(0)} m/s.\n${s.body !== 'EARTH' ? 'Tip: legs down, and touch down slower than 8 m/s.' : sh ? 'Tip: pull the nose up just before the runway.' : V.flop ? 'Tip: stand the ship up and light the engines about 600 m up, or AUTOPILOT ▸ COME HOME.' : 'Tip: parachute below 15 km, or AUTOPILOT ▸ COME HOME.'}\n\n${stats}`;
       } else if (drove) {
         T.textContent = '🚙 ROVER MISSION COMPLETE!';
         T.className = 'ok';
@@ -1018,9 +1038,9 @@
         T.className = 'ok';
         Z.textContent = `${fmtAlt(s.maxAlt)} high, past the edge of space at 100 km, and safely home!\nAlan Shepard made a hop like this in 1961.\n\n${stats}`;
       } else {
-        T.textContent = sh ? '🛬 WHEELS STOP!' : '🌊 SPLASHDOWN!';
+        T.textContent = sh ? '🛬 WHEELS STOP!' : V.flop ? '🤸 STUCK THE LANDING!' : '🌊 SPLASHDOWN!';
         T.className = 'ok';
-        Z.textContent = `${s.marsVisited ? (s.moonVisited ? 'The Moon, Mars, and home again!\n' : 'You flew to Mars and back!\n') : s.moonVisited ? 'You flew to the Moon and back!\n' : s.satOut ? 'Satellite delivered!\n' : ''}Welcome home, ${V.short}!${s.rocks ? `\nSpace rocks brought back: ${s.rocks}` : ''}\n\n${stats}`;
+        Z.textContent = `${s.marsVisited ? (s.moonVisited ? 'The Moon, Mars, and home again!\n' : 'You flew to Mars and back!\n') : s.moonVisited ? 'You flew to the Moon and back!\n' : s.visited ? 'You docked with the space station!\n' : ''}${s.satOut ? 'Satellite delivered!\n' : ''}${V.flop ? 'From belly flop to standing up, on its own engines!\n' : ''}Welcome home, ${V.short}!${s.rocks ? `\nSpace rocks brought back: ${s.rocks}` : ''}\n\n${stats}`;
       }
       setTimeout(() => {
         if (C.S === s && s.done) $('ovl').classList.remove('hidden');
@@ -1035,7 +1055,7 @@
       s, V: C.V, st: C.stg(), sh: C.isShuttle(), v: Math.hypot(s.vx, s.vy), moon, mars, sun,
       noair: moon || sun, ready: C.preheatReady()
     };
-    document.body.classList.toggle('driving', !!s.rover);
+    document.body.classList.toggle('driving', !!s.rover || !s.ap.on && C.nearStation());
     const to = sun ? s.ap.to : s.ap.mode === 'HOME' || moon && s.vy > 0 ? 'EARTH' : s.ap.mode;
     $('skip').hidden = !C.cruising();
     setOn($('skip'), s.quick);
@@ -1056,21 +1076,31 @@
   /* ---------- hangar: pick a ship and a mission ---------- */
   const MIS = {
     SL84: [
-      ['ORBIT', '🌍 FLY TO ORBIT', 'then splash down in the ocean'],
-      ['MOON', '🌙 LAND ON THE MOON', 'fly there, plant the flag, come home'],
-      ['MOONPRAC', '🎯 MOON LANDING PRACTICE', 'start just above the Moon'],
-      ['ROVERMOON', '🚙 DRIVE THE MOON ROVER', 'find 5 places around the base']
+      ['ORBIT', '🌍 FLY TO ORBIT', 'then splash down at sea'],
+      ['MOON', '🌙 LAND ON THE MOON', 'fly there, plant the flag'],
+      ['MOONPRAC', '🎯 MOON LANDING PRACTICE', 'start above the Moon'],
+      ['ROVERMOON', '🚙 DRIVE THE MOON ROVER', 'find 5 places']
     ],
     XM90: [
-      ['MARS', '🔴 FLY TO MARS', 'straight there, 8 months in space'],
-      ['TOUR', '🌙 MOON, THEN 🔴 MARS', 'refuel at the Moon base on the way'],
+      ['MARS', '🔴 FLY TO MARS', '8 months in space'],
+      ['TOUR', '🌙 MOON, THEN 🔴 MARS', 'refuel at the Moon base'],
       ['MARSPRAC', '🎯 MARS LANDING PRACTICE', 'seven minutes of terror!'],
       ['ROVERMARS', '🚙 DRIVE THE MARS ROVER', 'find ice, a meteorite and more']
     ],
-    SL47: [['ORBIT', '🛰️ SATELLITE MISSION', 'launch, release it, splash down']],
-    SH12: [['HOP', '✨ HOP TO SPACE', '100 km up, float, parachute home']],
+    SL47: [
+      ['ORBIT', '🛰️ SATELLITE MISSION', 'release it, splash down'],
+      ['STATION', '🧑‍🚀 SPACE STATION', 'catch up, dock, bring food'],
+      ['DOCKPRAC', '🎯 DOCKING PRACTICE', 'start 120 m away']
+    ],
+    ST33: [
+      ['ORBIT', '🌍 FLY TO ORBIT', 'then belly flop and land'],
+      ['FLOPPRAC', '🤸 BELLY FLOP PRACTICE', 'start 10 km up, falling']
+    ],
+    SH12: [['HOP', '✨ HOP TO SPACE', '100 km up, then float']],
     ER47: [
-      ['ORBIT', '🛰️ SATELLITE MISSION', 'launch, release it, glide home'],
+      ['ORBIT', '🛰️ SATELLITE MISSION', 'release it, glide home'],
+      ['STATION', '🧑‍🚀 SPACE STATION', 'catch up, dock, bring food'],
+      ['DOCKPRAC', '🎯 DOCKING PRACTICE', 'start 120 m away'],
       ['RUNWAY', '🛬 RUNWAY LANDING PRACTICE', 'start in the glide']
     ]
   };
