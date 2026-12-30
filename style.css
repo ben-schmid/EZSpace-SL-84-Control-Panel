@@ -873,3 +873,24 @@ main {
   .crewrow .who { flex: 1 0 100% }
 }
 @media (max-width:700px) { .cocols { grid-template-columns: 1fr } }
+
+/* the engineer's bench */
+#fixHow { margin: 8px 2px; font-size: 13px; line-height: 1.4; color: #d5e3ef }
+.fixbig {
+  margin: 8px 0;
+  padding: 10px 12px;
+  white-space: pre-line;
+  text-align: center;
+  font: 700 17px/1.5 var(--mono);
+  color: var(--gr);
+  background: #050b11;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+}
+.fixbtns { display: grid; gap: 8px }
+.fixbtns .btn { min-height: 60px; padding: 6px 4px }
+.fixbar { height: 6px; margin-top: 10px; border-radius: 3px; background: #1a242e; overflow: hidden }
+.fixbar i { display: block; height: 100%; background: var(--am) }
+#fixIdle { margin-top: 8px }
+#bench.broken { border-color: var(--rd); box-shadow: 0 0 18px #ff3b3b55 }
+#fixIt { position: absolute; left: 10px; bottom: 44px; min-height: 58px; padding: 8px 18px; max-width: 70% }

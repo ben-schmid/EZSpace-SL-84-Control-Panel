@@ -53,7 +53,7 @@ const Graphics = (() => {
   let camY = 0;
   let camX = 0;
   let shake = 0;
-  let vsc = 0;
+  let vsc = 0, atSta = 0;
   let flip = 1;
   let side = 50; // which side of the steel ship faces us, degrees
   let evIdx = 0;
@@ -73,7 +73,7 @@ const Graphics = (() => {
     evIdx = 0;
     leftDesc = null;
     parkSL = false;
-    vsc = 0;
+    vsc = atSta = 0;
     flip = 1;
     side = 50;
     shake = 0;
@@ -498,7 +498,11 @@ const Graphics = (() => {
       slab(x, T, c, [[d * 9, 1, 13], [d * 17, 1, 20], [d * 18, 1, 29], [d * 11, 1, 31]]);
       slab(x, T, c, [[d * 11, 1, 76], [d * 23, 1, 90], [d * 23, 1, 105], [d * 11, 1, 106]]);
     };
-    [-7, 0, 7].forEach(o => bell(x, s.engOK && s.engOK[0] === false ? '#ff3b3b' : '#33383f', o, 105, 3, 7));
+    if (C.S === s && (s.docked || C.nearStation())) { // the nose cap is open for docking
+      box(x, '#9aa3ad', -4, -3, 8, 8);
+      box(x, '#e8b64a', -5, -4, 10, 2.5);
+    }
+    [-7, 0, 7].forEach((o, i) => bell(x, s.stage === 1 && s.engOK && (s.engOK[i] === false || s.engOK[i + 3] === false) ? '#ff3b3b' : '#33383f', o, 105, 3, 7));
     if (s.gear) [-9, -3, 3, 9].forEach(o => box(x, '#555c63', o - 1, 105, 2, 11));
     flaps(-near);
     const B = roundBody(x, T, S1_ROWS, Math.PI / 2, steel(x, 12), '#343b44');
@@ -516,9 +520,28 @@ const Graphics = (() => {
       x.translate(X, 0);
       x.scale(.45 + .55 * Math.abs(T.n), 1);
       [-4.5, 0, 4.5].forEach(o => dot(x, cabinCol(t), o, 24, 1.5));
-      label(x, 'ST-33', 46, 6, 0, 1);
-      if (logoEl.complete && logoEl.naturalWidth) x.drawImage(logoEl, -7, 56, 14, 9.5);
+      if (s.bay) { // the payload bay with its two doors
+        box(x, '#20262d', -8, 34, 16, 30);
+        poly(x, '#dfe5e9', [[-8, 34], [-17, 31], [-17, 61], [-8, 64]]);
+        poly(x, '#aeb7bf', [[8, 34], [17, 31], [17, 61], [8, 64]]);
+        if (s.sat && !s.arm) SATD(x, 0, 49, .5, Math.PI / 2);
+      } else {
+        label(x, 'ST-33', 46, 6, 0, 1);
+      }
+      if (logoEl.complete && logoEl.naturalWidth) x.drawImage(logoEl, -7, s.bay ? 68 : 56, 14, 9.5);
       x.restore();
+    }
+    if (s.arm) { // the robot arm reaches out over the edge
+      x.strokeStyle = '#f4f6f8';
+      x.lineWidth = 2;
+      x.beginPath();
+      x.moveTo(-6 * T.c, 60);
+      x.lineTo(-24, 66);
+      x.lineTo(-34, 46);
+      x.stroke();
+      dot(x, '#cc0030', -24, 66, 1.8);
+      dot(x, '#cc0030', -34, 46, 1.8);
+      if (s.sat) SATD(x, -39, 40, .7, 0);
     }
     hotBelly(x, T, B, hot);
     flaps(near);
@@ -526,7 +549,10 @@ const Graphics = (() => {
 
   /* its giant booster, with grid fins and the open ring for hot staging */
   PART.S0 = (x, s) => {
-    for (let i = -10; i <= 10; i += 2.5) bell(x, '#33383f', i, 154, 1.5, 5);
+    for (let i = -10; i <= 10; i += 2.5) { // the outer, middle and inner engines
+      const ring = Math.abs(i) > 6 ? 0 : Math.abs(i) > 3 ? 1 : 2, out = s.stage === 0 && s.engOK && s.engOK[ring] === false;
+      bell(x, out && (i > 0 || ring === 2 && i === 0) ? '#ff3b3b' : '#33383f', i, 154, 1.5, 5);
+    }
     box(x, steel(x, 12), -12, 0, 24, 155);
     for (let i = -10; i <= 8; i += 4.6) box(x, '#22272c', i, 1.5, 2.8, 5);
     box(x, '#8a939b', -12, 8, 24, 1);
@@ -1065,16 +1091,20 @@ const Graphics = (() => {
     const orb = C.orbiter();
     const want = (h / 360) * Math.min(sh ? 1.75 : 2.7, sh ? (orb ? 1.75 : 270 / L.h) : 275 / L.h);
     if (!vsc) vsc = want;
-    vsc += (want - vsc) * Math.min(1, dt * 1.5);
+    /* at the station the camera backs off and moves over, so that both fit */
+    const at = s.docked ? 1 : C.nearStation() ? clamp(1.25 - C.docking().range / 500, 0, 1) : 0;
+    atSta += (at - atSta) * Math.min(1, dt * 1.2);
+    const back = atSta > .001 && V.port && V.port[0] !== 0;
+    vsc += (want * (1 - atSta * (back ? .48 : .28)) - vsc) * Math.min(1, dt * 1.5);
     const sc = vsc;
     const flat = orb && (s.rollout || s.done || alt < 1500);
     const off = (flat ? 18 : L.h / 2 + (V.flop && s.gear ? 4 : s.stage === 3 && s.gear && !sh ? (V.reuse ? 7 : 5) : 0)) * sc;
-    const cx0 = w / 2;
+    const cx0 = w * (.5 - (back ? .28 * atSta : 0));
     if (s.padAbort && !padSeen) { // the capsule leaves from the top of the rocket, wherever that is on screen
       padSeen = true;
       shipY = h * .84 - off - alt * h / 120;
     }
-    const cy0 = s.launched && !(s.done || s.rollout) ? h * .5 : Math.min(h * .5, h * .84 - off);
+    const cy0 = s.launched && !(s.done || s.rollout) ? h * (back ? .5 + .1 * atSta : .5 + .3 * atSta) : Math.min(h * .5, h * .84 - off);
     const pxm = h / 120;
     if (shipY == null || !s.launched) shipY = cy0;
     shipY += (cy0 - shipY) * Math.min(1, dt * 1.5);
@@ -1583,64 +1613,137 @@ const Graphics = (() => {
   }
 
   /* ---------- the space station ---------- */
-  function drawStation(f) {
-    const { x, h, s, V, t, sc, cx0, cy, L, pxm } = f;
-    if (!V.port || !s.launched || s.done || s.body !== 'EARTH' || !C.cargoStage()) return;
-    const p = C.rel(), far = Math.hypot(p.x, p.y);
-    if (far > 40000) return;
-    /* true size at the port; farther away it shrinks and stays near the edge of the picture */
-    const k = 1 / (1 + far / 40), edge = h * (V.port[0] ? .24 : .33);
-    const px = far > 0 ? edge * (1 - Math.exp(-far * pxm / edge)) / far : 0;
-    const back = V.port[0] !== 0;
-    const X = cx0 - p.x * px + (back ? L.h / 2 * sc : 12 * sc), Y = cy + p.y * px - (back ? 0 : 17 * sc);
-    const u = h / 360 * .95 * Math.max(.03, k);
-    x.save();
-    x.translate(X, Y);
-    x.scale(u, u);
-    if (!back) x.translate(-62, -34); // the Shuttle uses the port underneath
-    const glow = .6 + .4 * Math.sin(t * 3);
-    box(x, '#9aa3ad', -6, -46, 236, 5); // the long truss, with its solar wings
-    for (let i = 0; i < 236; i += 12) box(x, '#6d757d', -6 + i, -46, 1.5, 5);
-    [8, 40, 176, 208].forEach(q => {
-      box(x, '#c9ced6', q + 6, -56, 2, 12);
-      [0, 8].forEach(o => {
-        box(x, '#b8862e', q + o, -150, 7, 96);
-        for (let y = -149; y < -56; y += 7) box(x, '#24427f', q + o + .8, y, 5.4, 5.6);
+  /* drawn from its rear port at 0,0 to the right. The port underneath is at 196,46 */
+  function stationBody(x, t) {
+    const glow = .6 + .4 * Math.sin(t * 3), lit = cabinCol(t) === '#183a55' ? '#ffe9a8' : cabinCol(t);
+    const wing = (X, Y, H) => { // a pair of solar wings on its mast
+      box(x, '#c9ced6', X + 10, Math.min(Y, Y + H), 2, Math.abs(H));
+      [0, 13].forEach(o => {
+        const top = H < 0 ? Y + H : Y + 10, tall = Math.abs(H) - 10;
+        box(x, '#b8862e', X + o, top, 9.5, tall);
+        x.fillStyle = '#24427f';
+        for (let y = top + 1; y < top + tall - 5; y += 7) x.fillRect(X + o + .9, y, 7.7, 5.7);
       });
-    });
-    [92, 128].forEach(q => { // white radiators
-      box(x, '#eef2f6', q, -84, 16, 38);
-      for (let y = -80; y < -48; y += 6) box(x, '#c4ccd4', q, y, 16, 1);
-    });
-    box(x, '#9aa3ad', 110, -42, 6, 30);
-    const mod = (a, b, r, c = '#dfe4ea') => {
-      const g = x.createLinearGradient(0, -r, 0, r);
+    };
+    const tubeX = (a, b, Y, r, c = '#dfe4ea') => { // a module lying down
+      const g = x.createLinearGradient(0, Y - r, 0, Y + r);
       g.addColorStop(0, '#fff');
       g.addColorStop(.45, c);
       g.addColorStop(1, '#7d8690');
       x.fillStyle = g;
       x.beginPath();
-      x.roundRect(a, -r, b - a, r * 2, 3);
+      x.roundRect(a, Y - r, b - a, r * 2, 4);
       x.fill();
     };
-    mod(0, 6, 7, '#e8b64a');
-    mod(5, 46, 12);
-    mod(45, 50, 8, '#9aa3ad');
-    mod(49, 76, 14, '#d9c9a0');
-    mod(75, 80, 8, '#9aa3ad');
-    mod(79, 150, 13);
-    mod(149, 154, 8, '#9aa3ad');
-    mod(153, 196, 12);
-    mod(195, 203, 7, '#9aa3ad');
-    box(x, '#b9c1c8', 56, 12, 12, 16); // the port underneath
-    box(x, '#e8b64a', 54, 28, 16, 6);
-    [16, 28, 94, 108, 122, 136, 166, 180].forEach(q => dot(x, cabinCol(t) === '#183a55' ? '#ffe9a8' : cabinCol(t), q, -1, 2.6));
+    const tubeY = (X, a, b, r, c = '#dfe4ea') => { // a module standing up
+      const g = x.createLinearGradient(X - r, 0, X + r, 0);
+      g.addColorStop(0, '#fff');
+      g.addColorStop(.45, c);
+      g.addColorStop(1, '#7d8690');
+      x.fillStyle = g;
+      x.beginPath();
+      x.roundRect(X - r, a, r * 2, b - a, 4);
+      x.fill();
+    };
+    /* the long truss with sixteen solar wings and the white radiators */
+    [18, 50, 322, 354].forEach(q => wing(q, -62, -118));
+    [18, 50, 322, 354].forEach(q => wing(q, -54, 40));
+    [108, 134, 236, 262].forEach(q => {
+      box(x, '#eef2f6', q, -122, 20, 60);
+      x.fillStyle = '#c4ccd4';
+      for (let y = -117; y < -66; y += 7) x.fillRect(q, y, 20, 1.2);
+    });
+    box(x, '#aab2bb', 8, -62, 378, 8);
+    x.strokeStyle = '#6d757d';
+    x.lineWidth = 1;
+    x.beginPath();
+    for (let i = 8; i < 380; i += 12) {
+      x.moveTo(i, -54);
+      x.lineTo(i + 6, -62);
+      x.lineTo(i + 12, -54);
+    }
+    x.stroke();
+    box(x, '#9aa3ad', 190, -56, 12, 40);
+    /* modules above and below the main row */
+    tubeY(96, -46, -12, 11, '#d9c9a0');
+    tubeY(96, 12, 42, 10);
+    tubeY(290, -44, -12, 11);
+    tubeY(290, 12, 40, 12, '#d9c9a0');
+    dot(x, '#8fd3ff', 290, 41, 8); // the round window looking at the Earth
+    dot(x, '#dff3ff', 288, 39, 3);
+    /* the main row */
+    tubeX(0, 8, 0, 8, '#e8b64a');
+    tubeX(7, 62, 0, 14);
+    tubeX(60, 68, 0, 10, '#9aa3ad');
+    tubeX(66, 124, 0, 17, '#d9c9a0');
+    tubeX(122, 130, 0, 10, '#9aa3ad');
+    tubeX(128, 256, 0, 18);
+    tubeX(254, 262, 0, 10, '#9aa3ad');
+    tubeX(260, 322, 0, 16);
+    tubeX(320, 328, 0, 10, '#9aa3ad');
+    tubeX(326, 376, 0, 13, '#d9c9a0');
+    tubeX(374, 384, 0, 8, '#9aa3ad');
+    poly(x, '#e1e6ec', [[383, -9], [398, -6], [402, 0], [398, 6], [383, 9]]); // a visiting capsule
+    tubeY(196, 16, 38, 8, '#b9c1c8'); // the port underneath
+    box(x, '#e8b64a', 186, 38, 20, 8);
+    [20, 34, 48, 80, 96, 110, 142, 160, 216, 234, 274, 290, 306, 340, 356].forEach(q => dot(x, lit, q, -3, 3));
     x.fillStyle = '#1a2bd6';
-    x.font = '800 6.5px ui-monospace,monospace';
+    x.font = '800 9px ui-monospace,monospace';
     x.textAlign = 'center';
-    x.fillText('EZ SPACE STATION', 114, 10);
-    dot(x, `rgba(255,60,60,${glow})`, -6, -44, 2.4);
-    dot(x, `rgba(60,255,110,${glow})`, 230, -44, 2.4);
+    x.fillText('EZ SPACE STATION', 192, 12);
+    if (logoEl.complete && logoEl.naturalWidth) x.drawImage(logoEl, 178, -14, 20, 13);
+    /* its own robot arm, slowly swinging */
+    const a = Math.sin(t * .3) * .3;
+    x.save();
+    x.translate(236, -18);
+    x.rotate(a);
+    x.strokeStyle = '#f4f6f8';
+    x.lineWidth = 3;
+    x.beginPath();
+    x.moveTo(0, 0);
+    x.lineTo(16, -24);
+    x.lineTo(40, -26);
+    x.stroke();
+    dot(x, '#cc0030', 16, -24, 2.6);
+    dot(x, '#cc0030', 40, -26, 2.6);
+    x.restore();
+    /* an astronaut out on a spacewalk */
+    x.save();
+    x.translate(150 + Math.sin(t * .4) * 6, 34 + Math.cos(t * .5) * 4);
+    x.strokeStyle = '#8ba0b4';
+    x.lineWidth = .8;
+    x.beginPath();
+    x.moveTo(0, 0);
+    x.quadraticCurveTo(14, 4, 12, -18);
+    x.stroke();
+    x.rotate(Math.sin(t * .35) * .5);
+    box(x, '#c9ced6', -5, -3, 3, 7);
+    box(x, '#fff', -3, -3, 6, 8);
+    box(x, '#fff', -3, 5, 2.4, 5);
+    box(x, '#fff', .8, 5, 2.4, 5);
+    box(x, '#fff', 3, -2, 5, 2.2);
+    dot(x, '#fff', 0, -6, 3.6);
+    dot(x, '#e8b64a', .8, -6, 2.3);
+    x.restore();
+    dot(x, `rgba(255,60,60,${glow})`, 8, -58, 3);
+    dot(x, `rgba(60,255,110,${glow})`, 386, -58, 3);
+  }
+
+  function drawStation(f) {
+    const { x, w, h, s, V, t, sc, cx0, cy, L, pxm } = f;
+    if (!V.port || !s.launched || s.done || s.body !== 'EARTH' || !C.cargoStage()) return;
+    const p = C.rel(), far = Math.hypot(p.x, p.y);
+    if (far > 40000) return;
+    /* true size at the port; farther away it shrinks and stays near the edge of the picture */
+    const back = V.port[0] !== 0, k = 1 / (1 + far / 90), edge = back ? (w - cx0) * .45 : h * .4;
+    const px = far > 0 ? edge * (1 - Math.exp(-far * pxm / edge)) / far : 0;
+    const X = cx0 - p.x * px + (back ? L.h / 2 * sc : 12 * sc), Y = cy + p.y * px - (back ? 0 : 17 * sc);
+    const u = Math.min(h / 360, w / 480) * (back ? .77 : .84) * Math.max(.03, k);
+    x.save();
+    x.translate(X, Y);
+    x.scale(u, u);
+    if (!back) x.translate(-196, -46); // the Shuttle uses the port underneath
+    stationBody(x, t);
     x.restore();
     if (far > 250) {
       x.strokeStyle = '#3fd0ff';

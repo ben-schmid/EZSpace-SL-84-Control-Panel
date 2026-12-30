@@ -366,11 +366,17 @@
   holdBtn($('abort'), 1200, () => C.abort());
   holdBtn($('reset'), 800, () => { openHangar(); });
 
+  let surprises = null; // null: on when there is an engineer on board, off when flying alone
+  let applied = false; // what we last set, to notice when the engineer changed it
+  const wantSurprises = () => surprises == null ? Coop.mode === 'host' && Coop.players.some(p => p.job === 'ENGINEER' && p.on) : surprises;
+
   /* the captain's mission also starts on the other iPads; there it is only shown (remote) */
   function newMission(veh, mis, remote, stay) {
     if (Coop.mode === 'guest' && !remote) return 'Only the captain picks the mission!';
+    if (!remote && C.S.surprises !== applied) surprises = C.S.surprises;
     C.reset(veh, mis);
     if (!remote) {
+      Core.setSurprises(applied = wantSurprises());
       Coop.live = true;
       Coop.mission(veh, mis);
     }
@@ -459,6 +465,18 @@
   tap($('armBot'), () => C.toggleArmBot());
   tap($('sat'), () => C.deploySat());
   tap($('dock'), () => C.dockButton());
+  // engineer
+  tap($('drill'), () => C.drill());
+  tap($('surprises'), () => {
+    const on = !C.S.surprises, no = C.setSurprises(on);
+    if (no) return no;
+    toast(on ? 'Surprises are on. Something may break in flight!' : 'Surprises are off', '');
+  });
+  tap($('fixIt'), () => {
+    const no = Coop.can('repair');
+    if (no) return no;
+    $('bench').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
   repeatBtn($('altM'), n => C.adjust('alt', -(n > 20 ? 25 : n > 8 ? 5 : 1)));
   repeatBtn($('altP'), n => C.adjust('alt', n > 20 ? 25 : n > 8 ? 5 : 1));
   repeatBtn($('spdM'), n => C.adjust('spd', -(n > 20 ? 100 : n > 8 ? 50 : 10)));
@@ -694,7 +712,6 @@
         return cargo
           ? 'IN ORBIT! Try the BAY DOORS, the SPACE STATION or COME HOME'
           : C.V.reuse ? 'IN ORBIT! Try MOON LANDING, GO TO MARS or COME HOME'
-          : C.V.flop ? 'IN ORBIT! ▸ AUTOPILOT ▸ COME HOME for the belly flop'
           : 'IN ORBIT! Try AUTOPILOT ▸ MOON LANDING or COME HOME';
       }
       return 'TIP ▸ ENGAGE AUTOPILOT and it will fly for you';
@@ -927,9 +944,9 @@
   function updateActions(f) {
     const { s, V, moon, mars } = f;
     const cargo = V.cargo != null;
-    $('actSL').hidden = cargo || !!V.hop || !!V.flop;
+    $('actSL').hidden = cargo || !!V.hop;
     $('actER').hidden = !cargo;
-    $('actPanel').hidden = !!V.hop || !!V.flop;
+    $('actPanel').hidden = !!V.hop;
     $('actLbl').textContent = s.rover ? s.rover.car.name : cargo ? 'PAYLOAD BAY' : mars ? 'ON MARS' : moon ? 'MOONWALK' : 'SURFACE';
     $('goMars').classList.toggle('locked', !C.onMoon());
     $('refuel').classList.toggle('locked', !C.onWorld() || !V.reuse);
@@ -992,6 +1009,57 @@
     });
   }
 
+  /* the engineer's bench: what is broken and the buttons that fix it */
+  let benchWas = '';
+  function updateBench({ s }) {
+    const v = C.bench(), mine = !Coop.can('repair');
+    $('fixCount').textContent = `${s.fixed} FIXED`;
+    $('fixJob').hidden = !v;
+    $('fixIdle').hidden = !!v;
+    $('fixName').textContent = v ? v.title : 'ALL SYSTEMS GOOD';
+    $('fixName').className = 'status ' + (!v ? 'ok' : Faults.JOBS[s.fault.k].calm ? 'info' : 'bad');
+    $('bench').classList.toggle('broken', !!v);
+    setOn($('surprises'), s.surprises);
+    setT($('surprises'), `SURPRISES: ${s.surprises ? 'ON' : 'OFF'}`);
+    const go = $('fixIt');
+    go.hidden = !v || !!s.done;
+    go.classList.toggle('red', !!v && !Faults.JOBS[s.fault.k].calm);
+    if (!v) {
+      benchWas = '';
+      return;
+    }
+    setT(go, v.title);
+    setS(go, mine ? 'TAP TO FIX IT!' : `${Coop.owner('ENGINEER').name} is on it`);
+    $('fixLeft').style.width = clamp(s.fault.left / 75 * 100, 0, 100) + '%';
+    const now = s.fault.id + JSON.stringify(v);
+    if (now === benchWas) return;
+    benchWas = now;
+    $('fixHow').textContent = v.how;
+    $('fixBig').textContent = v.big;
+    $('fixBig').hidden = !v.big;
+    const box = $('fixBtns');
+    box.style.gridTemplateColumns = `repeat(${v.cols}, minmax(0, 1fr))`;
+    /* keep the same buttons while a job lasts, so fast taps are never lost */
+    while (box.children.length > v.btns.length) box.lastChild.remove();
+    while (box.children.length < v.btns.length) {
+      const b = document.createElement('button');
+      tap(b, () => C.repair(b._press));
+      box.append(b);
+    }
+    v.btns.forEach(([press, name, sub, look], i) => {
+      const b = box.children[i];
+      b._press = press;
+      b.className = 'btn' + ({ go: ' grn big', done: ' locked', warm: ' a on' }[look] || '');
+      b.replaceChildren(name);
+      if (sub) {
+        const e = document.createElement('span');
+        e.className = 'sub';
+        e.textContent = sub;
+        b.append(e);
+      }
+    });
+  }
+
   /* end-of-flight card */
   function updateFlightCard(f) {
     const { s, V, sh, moon, mars } = f;
@@ -1043,7 +1111,7 @@
       } else {
         T.textContent = sh ? '🛬 WHEELS STOP!' : V.flop ? '🤸 STUCK THE LANDING!' : '🌊 SPLASHDOWN!';
         T.className = 'ok';
-        Z.textContent = `${s.marsVisited ? (s.moonVisited ? 'The Moon, Mars, and home again!\n' : 'You flew to Mars and back!\n') : s.moonVisited ? 'You flew to the Moon and back!\n' : s.visited ? 'You docked with the space station!\n' : ''}${s.satOut ? 'Satellite delivered!\n' : ''}${V.flop ? 'From belly flop to standing up, on its own engines!\n' : ''}Welcome home, ${V.short}!${s.rocks ? `\nSpace rocks brought back: ${s.rocks}` : ''}\n\n${stats}`;
+        Z.textContent = `${s.marsVisited ? (s.moonVisited ? 'The Moon, Mars, and home again!\n' : 'You flew to Mars and back!\n') : s.moonVisited ? 'You flew to the Moon and back!\n' : s.visited ? 'You docked with the space station!\n' : ''}${s.satOut ? 'Satellite delivered!\n' : ''}${V.flop ? 'From belly flop to standing up, on its own engines!\n' : ''}Welcome home, ${V.short}!${s.fixed ? `\nRepaired by the engineer: ${s.fixed}` : ''}${s.rocks ? `\nSpace rocks brought back: ${s.rocks}` : ''}\n\n${stats}`;
       }
       if (Coop.can('apMode')) { // crew members just look; the pilot decides where to go next
         $('ovlMars').hidden = true;
@@ -1065,7 +1133,7 @@
     };
     document.body.classList.toggle('driving', !!s.rover || !s.ap.on && C.nearStation());
     const to = sun ? s.ap.to : s.ap.mode === 'HOME' || moon && s.vy > 0 ? 'EARTH' : s.ap.mode;
-    $('skip').hidden = !C.cruising();
+    $('skip').hidden = !!s.fault || !C.cruising();
     setOn($('skip'), s.quick);
     setT($('skip'), s.quick ? 'SKIPPING… ▶▶' : `SKIP TO ${{ EARTH: 'EARTH', MARS: 'MARS', MOON: 'THE MOON' }[to] || 'ARRIVAL'} ▶▶`);
     updateHeader(f);
@@ -1078,6 +1146,7 @@
     updateActions(f);
     updateWarp(f);
     updateWarnings(f);
+    updateBench(f);
     updateFlightCard(f);
     updateCrew();
   }
@@ -1102,7 +1171,9 @@
       ['DOCKPRAC', '🎯 DOCKING PRACTICE', 'start 120 m away']
     ],
     ST33: [
-      ['ORBIT', '🌍 FLY TO ORBIT', 'then belly flop and land'],
+      ['ORBIT', '🛰️ SATELLITE MISSION', 'release it, belly flop home'],
+      ['STATION', '🧑‍🚀 SPACE STATION', 'catch up, dock, bring food'],
+      ['DOCKPRAC', '🎯 DOCKING PRACTICE', 'start 120 m away'],
       ['FLOPPRAC', '🤸 BELLY FLOP PRACTICE', 'start 10 km up, falling']
     ],
     SH12: [['HOP', '✨ HOP TO SPACE', '100 km up, then float']],
@@ -1293,6 +1364,7 @@
 
   let wasFlying = true;
   Coop.on.crew = () => {
+    if (Coop.mode === 'host' && surprises == null && C.S.surprises === applied) Core.setSurprises(applied = wantSurprises());
     if (Coop.mode) {
       if (Coop.offer !== Coop.me?.id) $('offer').classList.add('hidden');
       if (Coop.flying !== wasFlying) {
@@ -1388,7 +1460,7 @@
     '#launch': 'startCountdown', '#cdhold': 'toggleCdHold', '#stage': 'stageSep', '#abort': 'abort',
     '#airbrake': 'toggleAirbrake', '#retro': 'setRetro', '#gear': 'toggleGear', '#chute': 'deployChute',
     '#ebrake': 'eBrake', '#goMars': 'goMars', '#dock': 'dockButton', '#sys .sw': 'toggleSys', '#powerAll': 'powerAll',
-    '#preheat': 'togglePreheat', '#refuel': 'refuel', '#warp button': 'setWarp', '#skip': 'skipCruise',
+    '#preheat': 'togglePreheat', '#refuel': 'refuel', '#fixBtns': 'repair', '#drill': 'drill', '#surprises': 'setSurprises', '#warp button': 'setWarp', '#skip': 'skipCruise',
     '#bay': 'toggleBay', '#armBot': 'toggleArmBot', '#sat': 'deploySat', '#flag': 'plantFlag', '#rock': 'grabRock',
     '#rover': 'toggleRover'
   }).map(([q, n]) => [[...document.querySelectorAll(q)], n]);
@@ -1423,7 +1495,10 @@
     const rdt = Math.min(.1, (now - last) / 1000);
     Coop.pump(Math.min(1, (now - last) / 1000));
     last = now;
-    if (Coop.mode !== 'guest' && $('hangar').classList.contains('hidden')) acc = C.advance(acc + rdt * C.autoWarp());
+    if (Coop.mode !== 'guest' && $('hangar').classList.contains('hidden')) {
+      acc = C.advance(acc + rdt * C.autoWarp());
+      C.trouble(rdt);
+    }
     Graphics.drawScene(rdt);
     Graphics.drawADI();
     Graphics.drawTraj();

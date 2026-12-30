@@ -7,13 +7,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#05070a">
 <title>EZ Space Flight Control</title>
-<link rel="icon" href="icon.png?v=5">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="icon" href="icon.png?v=6">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <div class="app">
 <div class="top"><header>
-  <div class="brand"><img class="logo" id="logoImg" alt="EZ Space logo" src="logo.jpg?v=5"><div>EZ SPACE<br><small id="shipName">SL-84 HYPER SPEED</small></div></div>
+  <div class="brand"><img class="logo" id="logoImg" alt="EZ Space logo" src="logo.jpg?v=6"><div>EZ SPACE<br><small id="shipName">SL-84 HYPER SPEED</small></div></div>
   <div class="clock" id="clock">T- --:--:--</div>
   <div class="phase" id="phase">PRE-FLIGHT</div>
   <div class="spacer"></div>
@@ -27,6 +27,19 @@
 <main>
 <!-- LEFT -->
 <section class="col">
+  <div class="panel engPanel" id="bench"><h2>ENGINEER'S BENCH <em id="fixCount">0 FIXED</em></h2>
+    <div class="status ok" id="fixName">ALL SYSTEMS GOOD</div>
+    <div id="fixJob" hidden>
+      <p id="fixHow"></p>
+      <div class="fixbig" id="fixBig"></div>
+      <div class="fixbtns" id="fixBtns"></div>
+      <div class="fixbar"><i id="fixLeft"></i></div>
+    </div>
+    <div class="row" id="fixIdle">
+      <button class="btn" id="drill">PRACTICE REPAIR<span class="sub">break something now</span></button>
+      <button class="btn a" id="surprises">SURPRISES: OFF<span class="sub">random problems</span></button>
+    </div>
+  </div>
   <div class="panel engPanel"><h2>SYSTEMS POWER <em id="sysCount">0/8</em></h2>
     <div class="grid2" id="sys"></div>
     <button class="btn grn hold" id="powerAll" style="width:100%;margin-top:8px">HOLD: POWER UP ALL<span class="sub">flip every switch at once</span></button>
@@ -60,7 +73,8 @@
       <div class="wtag">EXTERNAL CAM 1</div>
       <div class="wtag rt">LIVE</div>
       <button class="btn a" id="skip" hidden>SKIP THE CRUISE ▶▶<span class="sub">straight to the arrival</span></button>
-      <img class="wlogo" alt="" src="logo.jpg?v=5"></div>
+      <button class="btn red" id="fixIt" hidden>FIX IT!<span class="sub">go to the engineer's bench</span></button>
+      <img class="wlogo" alt="" src="logo.jpg?v=6"></div>
   </div>
   <div class="panel"><h2>FLIGHT DATA</h2>
     <div class="readouts">
@@ -172,7 +186,7 @@
 <div class="toast" id="toast"></div>
 <!-- HANGAR -->
 <div class="ovl hidden" id="hangar"><div class="hgr">
-  <div class="hgrH"><img alt="EZ Space" src="logo.jpg?v=5"><div class="tabs"><button class="btn sm on" id="tabShips">CHOOSE YOUR SHIP</button><button class="btn sm" id="tabCoop">👨‍🚀 CO-OP</button></div><button class="btn sm" id="hangarX">BACK</button></div>
+  <div class="hgrH"><img alt="EZ Space" src="logo.jpg?v=6"><div class="tabs"><button class="btn sm on" id="tabShips">CHOOSE YOUR SHIP</button><button class="btn sm" id="tabCoop">👨‍🚀 CO-OP</button></div><button class="btn sm" id="hangarX">BACK</button></div>
   <div class="coop" id="coop" hidden>
     <div class="cobox" id="coStart">
       <h3>FLY TOGETHER</h3>
@@ -198,7 +212,7 @@
    <div class="ship xm" data-ship="XM90"><canvas></canvas><div class="info"><h3>XM-90 RED PIONEER</h3><p>Mars rocket with nuclear engines. Refuels on Mars!</p><div class="mis"></div></div></div>
    <div class="ship" data-ship="ER47"><canvas></canvas><div class="info"><h3>ER-47 SPACE SHUTTLE</h3><p>Wings, solid boosters and a cargo bay with a robot arm.</p><div class="mis"></div></div></div>
    <div class="ship low" data-ship="SL47"><canvas></canvas><div class="info"><h3>SL-47 STAR HAULER</h3><p>Little brother of the SL-84 for satellites and cargo.</p><div class="mis"></div></div></div>
-   <div class="ship low st" data-ship="ST33"><canvas></canvas><div class="info"><h3>ST-33 SILVER STAR</h3><p>Giant steel rocket. Belly flops, then lands standing up!</p><div class="mis"></div></div></div>
+   <div class="ship low st" data-ship="ST33"><canvas></canvas><div class="info"><h3>ST-33 SILVER STAR</h3><p>Giant steel rocket with a robot arm. Lands standing up!</p><div class="mis"></div></div></div>
    <div class="ship low" data-ship="SH12"><canvas></canvas><div class="info"><h3>SH-12 SKY HOPPER</h3><p>Up to the edge of space and home again in 5 minutes.</p><div class="mis"></div></div></div>
   </div>
 </div></div>
@@ -210,19 +224,20 @@
 </div></div>
 <!-- END OF FLIGHT CARD -->
 <div class="ovl hidden" id="ovl"><div class="ovlbox">
-  <img class="ovlLogo" alt="EZ Space" src="logo.jpg?v=5">
+  <img class="ovlLogo" alt="EZ Space" src="logo.jpg?v=6">
   <h1 id="ovlT">TOUCHDOWN</h1><p id="ovlS"></p>
   <button class="btn grn big" id="ovlAgain">FLY AGAIN</button>
   <button class="btn big mars" id="ovlMars" hidden>GO TO MARS</button>
   <button class="btn" id="ovlClose">KEEP LOOKING</button>
 </div></div>
 <!-- ?v= is the release number. When you deploy, raise every ?v= in this file, so the iPad never mixes old and new files. -->
-<script src="ships.js?v=5"></script>
-<script src="rover.js?v=5"></script>
-<script src="physics.js?v=5"></script>
-<script src="graphics.js?v=5"></script>
-<script src="net.js?v=5"></script>
-<script src="coop.js?v=5"></script>
-<script src="ui.js?v=5"></script>
+<script src="ships.js?v=6"></script>
+<script src="rover.js?v=6"></script>
+<script src="faults.js?v=6"></script>
+<script src="physics.js?v=6"></script>
+<script src="graphics.js?v=6"></script>
+<script src="net.js?v=6"></script>
+<script src="coop.js?v=6"></script>
+<script src="ui.js?v=6"></script>
 </body>
 </html>

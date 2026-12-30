@@ -5,6 +5,7 @@ const Core = (() => {
   'use strict';
   const data = typeof require === 'undefined' ? Ships : require('./ships.js');
   const Drive = typeof require === 'undefined' ? Rover : require('./rover.js');
+  const Trouble = typeof require === 'undefined' ? Faults : require('./faults.js');
   const { G0, BODY, PL, DAY, DM, WM, SOI, VEH, STATION, DOCK, SAT, SHIP_A, RETRO_F, RETRO_ISP, CHUTE_MAXG, RCS_A, SYS } = data;
   const DT = 0.02, D2R = Math.PI / 180, R2D = 180 / Math.PI, TAU = Math.PI * 2;
   const hooks = {
@@ -43,7 +44,7 @@ const Core = (() => {
       apPitch: null, apRoll: null, att: 'MAN', airbrake: false, retro: false, retroOn: false, ebrake: 0,
       chute: 'STOWED', gear: false,
       warp: 1, autoW: true, trail: [], trailT: 0, far: [], pred: null, launched: false, done: null,
-      rollout: false, abort: false, g: 1, q: 0, hull: 15, cabin: 101.3,
+      rollout: false, abort: false, g: 1, q: 0, hull: 15, cabin: 101.3, fault: null, surprises: false, nextFault: 30, lastFault: '', fixed: 0,
       maxQ: 0, maxG: 0, maxAlt: 0, maxV: 0, thrustFrac: 0, boostFrac: 0, mass: 0, apo: 0, peri: -6371000,
       orb: null, joy: { x: 0, y: 0, active: false },
       sepT: 0, les: 0, rcs: null, seps: 0, bay: false, arm: false, satOut: false, flag: false, flags2: {},
@@ -94,7 +95,15 @@ const Core = (() => {
     return c ? c[0] : null;
   }
 
-  function working() { return S.engOK.filter(Boolean).length / S.engOK.length; }
+  /* the engine that failed, as a number, or -1 */
+  const broken = () => S.fault && S.fault.k === 'ENGINE' ? S.fault.i : -1;
+  const engines = () => +(/×(\d+)/.exec(stg().eng) || [0, 1])[1];
+
+  /* how much of the thrust is left. Big rockets show many engines on one gauge, and only one of those fails */
+  function working() {
+    const b = broken(), ok = S.engOK.filter((e, i) => e || i === b).length / S.engOK.length;
+    return Math.max(0, ok - (b >= 0 ? 1 / engines() : 0));
+  }
 
   function canIgnite() {
     if (!stg().thrust) return 'The capsule has no main engine — it comes home on parachutes!';
@@ -680,6 +689,128 @@ const Core = (() => {
   const onMars = () => S.body === 'MARS' && S.done === 'LANDED';
   const onWorld = () => onMoon() || onMars();
 
+  /* ---------- faults and repairs ----------
+     Everything here runs on real seconds, not on fast-forwarded time. A fault can never lose the flight: it only comes
+     in a quiet part of it, and a backup system steps in when nobody repairs it. */
+  const BACKUP = 75; // seconds until the backup system takes over
+
+  /* a part of the flight in which something may break */
+  function quiet() {
+    if (!S.launched || S.done || S.abort || S.rollout || S.rover || S.quick || S.wait || S.les > 0 || S.sepT > 0) return false;
+    if (S.docked || S.body === 'SUN') return true;
+    if (nearStation() || S.prox) return false;
+    if (S.body === 'EARTH') return S.vy > 0 && S.alt > 5000 && S.ap.mode !== 'HOME' || S.peri > 120000 || S.alt > 2e6;
+    return S.alt > 1e6 || S.peri > (S.body === 'MARS' ? 130000 : 9000);
+  }
+
+  function possible() {
+    const pad = !S.launched, on = S.engine && S.thrustFrac > 0, list = ['COMPUTER', 'POWER', 'DISH', 'FILTER', 'BATTERY'];
+    if (!pad) list.push('AIR');
+    if (!pad && S.alt > 150000) list.push('SOLAR');
+    if (on && engines() > 2) list.push('ENGINE', 'ENGINE', 'ENGINE');
+    if (on) list.push('PUMP', 'LEAK');
+    return list.filter(k => k !== 'POWER' || SAFE_OFF.some(n => S.sys[n]));
+  }
+
+  const SAFE_OFF = ['comms', 'o2', 'lights']; // breakers that may trip without hurting the flight
+
+  function startFault(k) {
+    const list = possible();
+    k = k || Trouble.pick(list.filter(q => q !== S.lastFault), Math.random);
+    if (!list.includes(k)) return;
+    const extra = {};
+    if (k === 'ENGINE') {
+      const up = S.engOK.map((e, i) => e ? i : -1).filter(i => i >= 0);
+      if (!up.length) return;
+      extra.i = Trouble.pick(up, Math.random);
+      extra.label = stg().labels[extra.i];
+    }
+    if (k === 'POWER') extra.off = SAFE_OFF.filter(n => S.sys[n]);
+    const f = S.fault = Trouble.make(k, Math.random, extra), J = Trouble.JOBS[k];
+    f.id = S.fixed + ':' + S.time;
+    f.left = BACKUP;
+    f.stage = S.stage;
+    S.lastFault = k;
+    if (k === 'ENGINE') S.engOK[f.i] = false;
+    if (k === 'POWER') f.off.forEach(n => S.sys[n] = false);
+    log(`${J.calm ? 'ENGINEER, TIME TO ' : 'PROBLEM: '}${J.name}${f.label ? ' — ' + f.label : ''}`, J.calm ? 'info' : 'bad');
+    toast(`${J.icon} ${J.name}${f.label ? ' — ' + f.label : ''}!`, J.calm ? '' : 'bad');
+    sound(J.calm ? 'radio' : 'alarm');
+  }
+
+  /* put everything right again */
+  function endFault(how) {
+    const f = S.fault, J = Trouble.JOBS[f.k];
+    S.fault = null;
+    S.nextFault = 35 + Math.random() * 45;
+    if (f.k === 'ENGINE' && f.stage === S.stage) S.engOK[f.i] = true;
+    if (f.k === 'POWER') f.off.forEach(n => S.sys[n] = true);
+    if (how === 'fixed') {
+      S.fixed++;
+      log(`${J.name} — ${J.calm ? 'DONE' : 'FIXED'} BY THE ENGINEER!`, 'ok');
+      toast(`🔧 ${J.calm ? 'Good work' : 'Fixed'}, engineer!`, 'good');
+      sound('success');
+    } else if (how === 'backup') {
+      log(`${J.name} — THE BACKUP SYSTEM TOOK OVER`, 'info');
+    } else {
+      log(`${J.name} — LEFT BEHIND WITH THE OLD STAGE`, 'info');
+    }
+  }
+
+  /* call with the real seconds that passed while the flight is running */
+  function trouble(dt) {
+    const f = S.fault;
+    if (f) {
+      if (S.stage !== f.stage && ['ENGINE', 'LEAK', 'PUMP'].includes(f.k)) return endFault('gone');
+      f.left -= dt;
+      if (f.k === 'LEAK' && S.thrustFrac > 0) S.fuel[S.stage] = Math.max(0, S.fuel[S.stage] - stg().fuel * 0.00012 * dt);
+      if (f.k === 'POWER' && f.off.every(n => S.sys[n])) return endFault('fixed');
+      const pad = !S.launched && S.cd === null; // a drill on the launch pad
+      if (f.left <= 0 || !pad && !quiet()) endFault('backup');
+      return;
+    }
+    if (!S.surprises || !quiet()) return;
+    S.nextFault -= dt;
+    if (S.nextFault <= 0) startFault();
+  }
+
+  /* the engineer presses a button on the bench */
+  function repair(a) {
+    const f = S.fault;
+    if (!f) return 'Nothing is broken. Well done!';
+    if (f.k === 'POWER') {
+      if (!f.off.includes(a)) return null;
+      if (!S.sys[a]) toggleSys(a);
+      if (f.off.every(n => S.sys[n])) endFault('fixed');
+      return null;
+    }
+    const r = Trouble.press(f, a);
+    if (r === true) endFault('fixed');
+    return typeof r === 'string' ? r : null;
+  }
+
+  /* the bench asks for something to do */
+  function drill() {
+    if (S.fault) return 'Fix this one first!';
+    if (S.launched ? !quiet() : S.cd !== null) return 'Not now! Practice when the ship is flying quietly.';
+    startFault();
+    return null;
+  }
+
+  function setSurprises(on) { S.surprises = !!on; }
+
+  /* what the bench shows */
+  function bench() {
+    const f = S.fault;
+    if (!f) return null;
+    const v = Trouble.view(f);
+    if (f.k === 'POWER') {
+      v.cols = 3;
+      v.btns = f.off.map(n => [n, SYS.find(s => s[0] === n)[1], S.sys[n] ? 'on' : 'OFF', S.sys[n] ? 'done' : 'go']);
+    }
+    return v;
+  }
+
   /* ---------- bases: refuelling and changing ships ---------- */
   function board() { // SL-84 crew moves into the Mars ship parked at the Moon base
     V = VEH.XM90;
@@ -817,7 +948,7 @@ const Core = (() => {
 
   function dockRefusal() {
     if (V.hop) return 'This rocket goes high enough, but not fast enough! The station flies at 28,000 km/h.';
-    if (!V.port) return 'This ship has no docking port. Fly the SL-47 or the ER-47 to the station!';
+    if (!V.port) return 'This ship has no docking port. Fly the SL-47, the ER-47 or the ST-33 to the station!';
     if (S.docked) return 'You\'re already at the station!';
     if (S.stage > V.cargo) return 'The docking module is already gone!';
     return null;
@@ -2842,7 +2973,7 @@ const Core = (() => {
         tau = 2.2 + i * 0.35;
       }
       if (S.engine && S.engOK[i] && tf > 0) {
-        tgt = 640 + S.throttle * 300 + (S.sys.cool ? 0 : 420);
+        tgt = 640 + S.throttle * 300 + (S.sys.cool ? S.fault && S.fault.k === 'PUMP' ? 110 : 0 : 420);
         tau = 3;
       }
       S.temps[i] += (tgt - S.temps[i]) * (1 - Math.exp(-dt / tau));
@@ -2853,7 +2984,7 @@ const Core = (() => {
         sound('alarm');
         toast(`${lbl} overheated! Turn on COOLANT`, 'bad');
       }
-      if (!S.engOK[i] && S.temps[i] < 700) {
+      if (!S.engOK[i] && S.temps[i] < 700 && i !== broken()) {
         S.engOK[i] = true;
         log(`${lbl} COOLED — BACK ONLINE`, 'ok');
       }
@@ -2864,7 +2995,7 @@ const Core = (() => {
       ? 101.3 * Math.exp(-S.alt / 8500)
       : S.body === 'MARS' ? 0.6 * Math.exp(-S.alt / 11100)
       : 0;
-    S.cabin += ((S.sys.o2 ? 101.3 : amb) - S.cabin) * (1 - Math.exp(-dt / (S.sys.o2 ? 6 : 60)));
+    S.cabin += ((S.sys.o2 ? S.fault && S.fault.k === 'AIR' ? 66 : 101.3 : amb) - S.cabin) * (1 - Math.exp(-dt / (S.sys.o2 ? S.fault && S.fault.k === 'AIR' ? 15 : 6 : 60)));
     if (S.launched && !S.done) {
       if (S.body === 'EARTH') {
         if (q > S.maxQ) {
@@ -3226,6 +3357,7 @@ const Core = (() => {
     if (!cruising()) return 'You can skip once the ship is cruising between worlds!';
     if (!S.ap.on) return 'Engage AUTOPILOT first — it steers while we skip!';
     if (S.quick) return 'Already skipping. Hold on tight!';
+    if (S.fault) return 'Something is broken! Let the engineer fix it first.';
     S.quick = S.autoW = true;
     log('CREW ASLEEP — SKIPPING THE CRUISE', 'info');
     sound('success');
@@ -3240,7 +3372,12 @@ const Core = (() => {
     }
   }
 
+  /* while something is broken, time runs at normal speed so the engineer can keep up */
   function autoWarp() {
+    return S.fault ? Math.min(1, warpNow()) : warpNow();
+  }
+
+  function warpNow() {
     if (S.wait && S.done === 'LANDED') {
       const w = S.wait, L = w.t1 - w.full;
       if (S.time < w.full) return S.autoW ? 1 : Math.min(S.warp, 50);
@@ -3450,7 +3587,7 @@ const Core = (() => {
       S.sat = false;
       S.bay = isShuttle();
       S.pitch = 0;
-      S.fuel[S.stage] *= 0.6;
+      S.fuel[S.stage] *= V.flop ? 0.08 : 0.6;
       S.ap.mode = 'DOCK';
       setRel(ax * 120 + ay * 14, ay * 120 - ax * 14, 0, 0);
     }
@@ -3489,7 +3626,7 @@ const Core = (() => {
   reset('SL84', 'ORBIT');
   return {
     docking, nearStation, dockButton, rel, staPhi, steelShip, STATION, DOCK, manualThrottle, joystick, setAtt, setRetro, setWarp, adjust, load,
-    toggleRover, cargoStage, cruising, skipCruise,
+    toggleRover, cargoStage, cruising, skipCruise, trouble, repair, drill, setSurprises, bench, startFault, quiet,
     get S() { return S; }, get V() { return V; }, VEH, BODY, DM, DT, SYS, clamp, D2R, TAU, hooks, body: B,
     planet, PL, dist, lightMin, onMars, onWorld, capsule, marsShip, refuel, goMars, windowDays, transfer,
     DAY, stg, step, advance, autoWarp, reset, checklist, firstNoGo, preheatReady, canIgnite, deltaV,

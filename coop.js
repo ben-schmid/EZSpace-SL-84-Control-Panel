@@ -4,11 +4,11 @@
    get the flight back many times a second. No page access here, so the tests can run it in Node. */
 const makeCoop = Core => {
   'use strict';
-  const VERSION = 1, MAX = 4, CAPTAIN = 1, SILENT = 7000;
+  const VERSION = 2, MAX = 4, CAPTAIN = 1, SILENT = 7000;
   /* the jobs: change the names here */
   const JOBS = {
     CAPTAIN: { name: 'CAPTAIN', icon: '👨‍🚀', does: 'picks the mission and decides who flies' },
-    ENGINEER: { name: 'ENGINEER', icon: '🔧', does: 'power, engine preheat, coolant and refuelling' },
+    ENGINEER: { name: 'ENGINEER', icon: '🔧', does: 'power, preheat, refuelling, and repairs everything that breaks' },
     NAVIGATOR: { name: 'NAVIGATOR', icon: '🧭', does: 'time speed, skipping the cruise, ideas where to go' },
     SPECIALIST: { name: 'SPECIALIST', icon: '🦾', does: 'bay doors, robot arm, flag, rocks and the rover' }
   };
@@ -20,7 +20,7 @@ const makeCoop = Core => {
       'setCover', 'toggleArm', 'startCountdown', 'toggleCdHold', 'stageSep', 'deployChute', 'toggleGear',
       'toggleAirbrake', 'eBrake', 'goMars', 'dockButton'
     ],
-    ENGINEER: ['toggleSys', 'powerAll', 'togglePreheat', 'refuel'],
+    ENGINEER: ['toggleSys', 'powerAll', 'togglePreheat', 'refuel', 'repair', 'drill', 'setSurprises'],
     NAVIGATOR: ['setWarp', 'skipCruise'],
     SPECIALIST: ['toggleBay', 'toggleArmBot', 'deploySat', 'plantFlag', 'grabRock', 'toggleRover'],
     ABORT: ['abort']
@@ -48,6 +48,7 @@ const makeCoop = Core => {
     const g = groupOf.get(n);
     if (Core.S.rover && DRIVE.includes(n)) return [owner('SPECIALIST').id];
     if (g === 'ABORT') return [CAPTAIN, holder];
+    if (n === 'setSurprises') return [owner('ENGINEER').id, CAPTAIN];
     if (n === 'toggleRover') return [owner('SPECIALIST').id, holder];
     if (g === 'FLY') return [holder];
     return g ? [owner(g).id] : [];

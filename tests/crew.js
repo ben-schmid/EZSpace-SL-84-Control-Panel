@@ -5,7 +5,7 @@ const makeCoop = require('../coop.js');
 
 /* a fresh copy of the game, like another iPad */
 function ipad() {
-  ['physics.js', 'ships.js', 'rover.js'].forEach(f => delete require.cache[path.join(__dirname, '..', f)]);
+  ['physics.js', 'ships.js', 'rover.js', 'faults.js'].forEach(f => delete require.cache[path.join(__dirname, '..', f)]);
   const Core = require('../physics.js'), Coop = makeCoop(Core), heard = [];
   Coop.on.said = m => heard.push(m);
   Coop.on.offered = () => heard.push('OFFER');
@@ -185,8 +185,25 @@ test('rover: the specialist drives, the pilot can still park it', () => {
   deliver();
   return cap.Core.S.joy.x === 1 && !says(cap.C.toggleRover());
 });
+test('only the engineer repairs, both see the fault, the captain may switch surprises', () => {
+  const [cap, opi] = crew('Opi');
+  cap.Core.reset('SL84', 'ORBIT');
+  cap.Coop.mission('SL84', 'ORBIT');
+  cap.Core.startFault('FILTER');
+  run([cap, opi], 0.2);
+  if (!same(cap, opi) || !opi.C.bench() || !says(cap.C.repair(0)) || opi.C.repair(0) !== null) return false;
+  deliver();
+  if (cap.Core.S.fault.step !== 1) return false;
+  opi.C.repair(0); // the wrong button: a friendly message comes back
+  deliver();
+  if (!opi.heard.some(h => /done already/.test(h))) return false;
+  opi.C.repair(1);
+  opi.C.repair(2);
+  run([cap, opi], 0.2);
+  return cap.C.setSurprises(true) == null && cap.Core.S.fixed === 1 && opi.Core.S.fault === null && opi.C.bench() === null;
+});
 /* whole flights: every iPad must show exactly the captain's flight the whole time */
-for (const [ship, mission, sec, warp] of [['SL84', 'MOON', 700, 1], ['XM90', 'MARS', 1300, 1], ['ER47', 'STATION', 700, 1], ['ST33', 'ORBIT', 300, 1]])
+for (const [ship, mission, sec, warp] of [['SL84', 'MOON', 700, 1], ['XM90', 'MARS', 1300, 1], ['ER47', 'STATION', 700, 1], ['ST33', 'STATION', 600, 1]])
   test(`${ship} ${mission}: both iPads show the same flight all the way`, () => {
     const [cap, opi] = crew('Opi');
     cap.Core.reset(ship, mission);

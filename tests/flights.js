@@ -94,7 +94,7 @@ test('SL84 countdown stops first, second abort escapes', () => {
 /* the space station */
 const docked = () => fly(S => S.docked, 1500);
 const atPort = ship => { C.reset(ship, 'DOCKPRAC'); C.powerAll(); left = 0; };
-for (const ship of ['SL47', 'ER47']) {
+for (const ship of ['SL47', 'ER47', 'ST33']) {
   for (const a of [1, 3]) test(`${ship} to the station and home, run ${a}`, () => { launch(ship, 'STATION'); return docked() && goHome(); });
   for (const a of [0, 0.6, 1.4, 2.2, 3, 3.8, 4.6, 5.4, 6.2]) test(`${ship} orbit first, then the station at ${a}, and home`, () => {
     launch(ship, 'ORBIT'); C.S.sta0 = a;
@@ -139,6 +139,10 @@ test('ST33 orbit and home, the tower catches the booster', () => {
   launch('ST33', 'ORBIT');
   return inOrbit() && C.S.fuel[0] > 0 && goHome() && C.S.catchT === 0 && C.S.gear;
 });
+test('ST33 satellite release and home', () => {
+  launch('ST33', 'ORBIT');
+  return inOrbit() && !C.toggleBay() && !C.toggleArmBot() && !C.deploySat() && goHome();
+});
 test('ST33 to 500 km and home', () => { launch('ST33', 'ORBIT'); C.S.ap.alt = 500; return inOrbit() && goHome(); });
 test('ST33 come home during the climb', () => { launch('ST33', 'ORBIT'); return fly(S => S.met > 60, 300) && goHome(); });
 test('ST33 belly flop practice', () => { C.reset('ST33', 'FLOPPRAC'); left = 0; C.apToggle(); return land('EARTH') && C.S.maxG < 6; });
@@ -152,6 +156,9 @@ test('ST33 pad evacuation, then a normal launch', () => {
   launch('ST33', 'ORBIT');
   return inOrbit();
 });
+
+/* things the game must refuse get a friendly message */
+const says = m => typeof m === 'string' && m.length > 0;
 
 /* the rover */
 const explore = () => fly(S => { if (S.rover && Math.abs(S.rover.v) < 0.3) C.grabRock(); return !!S.roverDone; }, 900);
@@ -181,7 +188,7 @@ const minutes = (body) => {
 test('the Moon takes about 10 minutes', () => { launch('SL84', 'MOON'); const m = minutes('MOON'); return m > 9 && m < 11; });
 test('Mars takes about 20 minutes', () => { launch('XM90', 'MARS'); const m = minutes('MARS'); return m > 19 && m < 21; });
 
-for (const ship of ['SL47', 'ER47']) test(`${ship} reaches the station in under 13 minutes`, () => {
+for (const ship of ['SL47', 'ER47', 'ST33']) test(`${ship} reaches the station in under 13 minutes`, () => {
   let t = 0;
   launch(ship, 'STATION');
   return fly(S => { if (S.launched) t += FRAME; return S.docked; }, 1500) && t < 13 * 60;
@@ -201,6 +208,71 @@ test('coming home from mars: a minute of refuelling, then a short wait for the p
   if (!fly(S => !S.rover, 300) || !engage('HOME')) return false;
   let t = 0;
   return fly(S => { if (S.wait) t += FRAME; return S.ready; }, 300) && t > 58 && t < 80 && land('EARTH');
+});
+
+/* faults: the flight must end well with nobody repairing anything, and with an engineer who does */
+const Faults = require('../faults.js');
+const right = f => { // the button a good engineer would press
+  switch (Faults.JOBS[f.k].game) {
+    case 'seq': return f.step;
+    case 'low': return f.v.indexOf(Math.min(...f.v));
+    case 'code': return +f.code[f.step];
+    case 'find': return f.hole;
+    case 'dial': return (f.goal - f.at + 12) % 12 < 7 ? 1 : -1;
+    case 'flip': return f.off.find(n => !C.S.sys[n]);
+  }
+  return 0;
+};
+function rough(cond, maxSeconds, engineer) {
+  let tick = 0;
+  return fly(S => {
+    if (S.launched && !S.surprises) C.setSurprises(true);
+    C.trouble(FRAME);
+    if (S.fault && engineer && ++tick % 15 === 0) C.repair(right(S.fault));
+    return cond(S);
+  }, maxSeconds);
+}
+for (const [ship, mission, body] of [['SL84', 'ORBIT', 'EARTH'], ['SL84', 'MOON', 'MOON'], ['XM90', 'MARS', 'MARS'], ['ER47', 'STATION', ''], ['SL47', 'STATION', ''], ['ST33', 'STATION', '']])
+  for (const engineer of [false, true]) for (const run of [1, 2]) test(`${ship} ${mission} with faults, ${engineer ? 'repaired' : 'nobody repairs'}, run ${run}`, () => {
+    launch(ship, mission);
+    if (body === 'EARTH') { if (!rough(S => S.ap.stage === 'ORBIT', 1500, engineer)) return false; }
+    else if (!rough(S => body ? S.done === 'LANDED' && S.body === body : S.docked, 4500, engineer)) return false;
+    C.apMode('HOME'); if (!C.S.ap.on) C.apToggle();
+    return rough(landedOn('EARTH'), 5000, engineer) && !C.S.fault && (!engineer || C.S.fixed > 1);
+  });
+test('every kind of fault can be repaired, and wrong buttons never break anything', () => {
+  for (const k of Object.keys(Faults.JOBS)) for (let n = 0; n < 30; n++) {
+    launch('SL84', 'ORBIT');
+    Object.assign(C.S, { launched: true, alt: 200000, vy: 100, engine: true, thrustFrac: 1 });
+    C.startFault(k);
+    if (!C.S.fault) return false;
+    for (const a of [7, -1, 'x', null, 'length', 0, 3]) if (C.S.fault) C.repair(a);
+    for (let i = 0; i < 60 && C.S.fault; i++) { C.bench(); C.repair(right(C.S.fault)); }
+    if (C.S.fault || C.S.fixed !== 1 || !C.S.engOK.every(Boolean) || !C.S.sys.comms) return false;
+  }
+  return true;
+});
+test('the backup system steps in, and time runs normally during a fault', () => {
+  launch('SL84', 'ORBIT');
+  if (!inOrbit()) return false;
+  C.startFault('COMPUTER');
+  if (!C.S.fault || C.autoWarp() > 1) return false;
+  for (let i = 0; i < 76 * 30; i++) C.trouble(FRAME);
+  return !C.S.fault && C.S.fixed === 0;
+});
+test('no surprises unless they are switched on, and none on the pad or while landing', () => {
+  launch('SL84', 'ORBIT');
+  if (!fly(S => { C.trouble(FRAME); return S.fault || S.ap.stage === 'ORBIT'; }, 900) || C.S.fault) return false;
+  C.reset('SL84', 'MOONPRAC'); left = 0; C.apToggle(); C.setSurprises(true); C.S.nextFault = 0;
+  return fly(S => { C.trouble(FRAME); return S.fault || S.done; }, 900) && !C.S.fault;
+});
+test('a drill works on the pad and stops for the countdown', () => {
+  C.reset('ST33', 'ORBIT'); left = 0;
+  if (C.drill() || !C.S.fault || !says(C.drill())) return false;
+  C.trouble(1);
+  if (!C.S.fault) return false;
+  C.S.cd = 10; C.trouble(1);
+  return !C.S.fault && says(C.drill());
 });
 
 /* skipping the cruise must land just as safely, and save most of the wait */
@@ -226,12 +298,11 @@ test('skip stops when the autopilot is switched off', () => {
 });
 test('refuses: skipping on the pad and in orbit', () => { launch('SL84', 'ORBIT'); return typeof C.skipCruise() === 'string' && inOrbit() && typeof C.skipCruise() === 'string'; });
 
-/* things the game must refuse, with a friendly message */
-const says = m => typeof m === 'string' && m.length > 0;
+/* refusals */
 test('refuses: shuttle to moon or mars', () => { C.reset('ER47', 'ORBIT'); return says(C.apMode('MOON')) && says(C.apMode('MARS')); });
 test('refuses: SL84 straight to mars', () => { C.reset('SL84', 'ORBIT'); return says(C.apMode('MARS')); });
 test('refuses: small rockets to moon or mars', () => ['SL47', 'SH12'].every(s => { C.reset(s, 'ORBIT'); return says(C.apMode('MOON')) && says(C.apMode('MARS')); }));
-test('refuses: other ships to the station', () => ['SL84', 'XM90', 'SH12', 'ST33'].every(s => { C.reset(s, 'ORBIT'); return says(C.apMode('DOCK')); }));
+test('refuses: other ships to the station', () => ['SL84', 'XM90', 'SH12'].every(s => { C.reset(s, 'ORBIT'); return says(C.apMode('DOCK')); }));
 test('refuses: steel ship to moon or mars, and parachutes', () => {
   C.reset('ST33', 'FLOPPRAC');
   return says(C.apMode('MOON')) && says(C.apMode('MARS')) && says(C.deployChute());

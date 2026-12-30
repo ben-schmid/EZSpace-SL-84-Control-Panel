@@ -123,7 +123,7 @@ const Ships = (() => {
     /* the big steel rocket, with numbers close to SpaceX's Starship: change its name here */
     ST33: {
       id: 'ST33', name: 'ST-33 SILVER STAR', short: 'ST-33', tower: 0, glim: 3.5, cda: 70, legs: 1, near: true,
-      flop: 450, boost: null, // flop: belly area, m²
+      cargo: 1, port: [-1, 0], lead: 0.4, flop: 450, boost: null, // flop: belly area, m²
       stages: [
         {
           name: 'GIANT BOOSTER', dry: 275000, fuel: 3400000, thrust: 74e6, isp: 335, eng: 'STAR ENGINES ×33',
